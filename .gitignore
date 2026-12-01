@@ -1,9 +1,11 @@
+/Hoshimi.exe
 data/
 data-backup-*/
 dist/
 runtime/
 host/bin/
 host/obj/
+host/publish/
 node_modules/
 *.log
 .DS_Store

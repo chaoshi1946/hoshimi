@@ -51,7 +51,42 @@ npm test
 
 如果直接使用发布源码包，解压后进入目录即可。
 
-## 3. 生成便携目录
+## 3. 首次打包准备
+
+源码仓库不提交构建产物：
+
+```text
+Hoshimi.exe        宿主二进制
+runtime/node.exe   Node 运行时
+```
+
+首次打包前先生成它们：
+
+```powershell
+npm run prepare
+```
+
+它等价于：
+
+```powershell
+npm run build:host
+npm run prepare:runtime
+```
+
+要求：
+
+- `.NET 9 SDK` 用于编译宿主
+- Node.js 20+ 用于复制运行时
+
+如果本机没有 .NET SDK，也可以从已安装的应用目录复制：
+
+```powershell
+Copy-Item "D:\Game\galgame\Hoshimi\Hoshimi.exe" . -Force
+Copy-Item "D:\Game\galgame\Hoshimi\hoshimi.ico" . -Force
+Copy-Item "D:\Game\galgame\Hoshimi\runtime" . -Recurse -Force
+```
+
+## 4. 生成便携目录
 
 根目录执行：
 
@@ -85,13 +120,21 @@ dist/Hoshimi/
 dist/Hoshimi-portable.zip
 ```
 
+`package.ps1` 会检查 `Hoshimi.exe`、`hoshimi.ico` 和 `runtime/node.exe`，缺任何一个都会直接报错，避免产出不能运行的包。
+
 `package.ps1` 只从当前项目复制，不读取 `data/`，不会把个人数据打进包。
 
-## 4. 重新编译宿主（可选）
+## 5. 重新编译宿主（可选）
 
 仓库里的 `host/` 是 C# WinForms + WebView2 源码。
 
-只有修改窗口、启动逻辑或图标时才需要：
+以下命令会编译宿主并复制到项目根目录：
+
+```powershell
+npm run build:host
+```
+
+它等价于：
 
 ```powershell
 dotnet publish .\host\Hoshimi.csproj `
@@ -101,11 +144,7 @@ dotnet publish .\host\Hoshimi.csproj `
   -p:PublishSingleFile=true `
   -p:EnableCompressionInSingleFile=true `
   -o .\host\publish
-```
 
-然后把生成物复制到项目根目录：
-
-```powershell
 Copy-Item .\host\publish\Hoshimi.exe .\Hoshimi.exe -Force
 ```
 
@@ -117,7 +156,7 @@ npm run package
 
 平时的前端 / 后端开发不需要重新编译宿主。
 
-## 5. 制作 EXE 安装包
+## 6. 制作 EXE 安装包
 
 ### 一键脚本
 
@@ -180,7 +219,7 @@ $iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe"
 .\Hoshimi-1.1-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="D:\Game\galgame\Hoshimi"
 ```
 
-## 6. 制作 0.1 旧版安装包
+## 7. 制作 0.1 旧版安装包
 
 旧版源码不包含在新版目录中，但可以从 GitHub 的 `v0.1` tag 获取。
 
@@ -218,7 +257,7 @@ $iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe"
   ".\installers\Hoshimi-0.1.iss"
 ```
 
-## 7. 验证安装包
+## 8. 验证安装包
 
 ```powershell
 $setup = ".\dist\installers\Hoshimi-1.1-Setup.exe"
@@ -246,7 +285,7 @@ Start-Process "$dir\unins000.exe" -ArgumentList @(
 ) -Wait
 ```
 
-## 8. 发布到 GitHub
+## 9. 发布到 GitHub
 
 发布包不要带：
 
@@ -275,7 +314,7 @@ git push origin main v1.1
 
 GitHub 会自动生成 `Source code (zip/tar.gz)`。
 
-## 9. 常见问题
+## 10. 常见问题
 
 ### 安装后双击没反应
 

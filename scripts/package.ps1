@@ -30,6 +30,11 @@ foreach ($item in $include) {
   $source = Join-Path $root $item
   if (Test-Path $source) { Copy-Item -LiteralPath $source -Destination $Output -Force }
 }
+foreach ($required in @("Hoshimi.exe", "hoshimi.ico")) {
+  if (-not (Test-Path (Join-Path $Output $required))) {
+    throw "Missing $required. Run 'npm run build:host' first, or copy it from an installed release."
+  }
+}
 Get-ChildItem -LiteralPath $root -File |
   Where-Object { $_.Extension -in @(".bat", ".vbs") } |
   ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $Output -Force }
@@ -37,6 +42,9 @@ foreach ($dir in @("public", "src", "runtime", "tools")) {
   $source = Join-Path $root $dir
   if (-not (Test-Path $source)) { throw "Missing required directory: $dir" }
   Copy-Item -LiteralPath $source -Destination $Output -Recurse -Force
+}
+if (-not (Test-Path (Join-Path $Output "runtime\node.exe"))) {
+  throw "Missing runtime\node.exe. Run 'npm run prepare:runtime' first."
 }
 
 # Keep user data out of releases; the host creates data/ on first run.
