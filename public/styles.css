@@ -749,7 +749,7 @@ html[data-theme="light"] .release-year b { text-shadow: 0 0 10px rgba(110, 86, 1
     linear-gradient(0deg, #0a0c15 0%, rgba(10, 12, 21, 0.78) 22%, rgba(10, 12, 21, 0.12) 58%, rgba(10, 12, 21, 0.42) 100%),
     linear-gradient(90deg, rgba(7, 8, 14, 0.8) 0%, rgba(7, 8, 14, 0.25) 56%, rgba(7, 8, 14, 0.5) 100%);
 }
-.gps-vault-top { display: flex; align-items: center; gap: 12px; padding: 18px clamp(24px, 5vw, 72px); }
+.gps-vault-top { display: flex; align-items: center; gap: 12px; padding: 18px clamp(16px, 2vw, 28px); }
 .gps-vault-back, .gps-vault-fav {
   display: inline-flex;
   align-items: center;
@@ -768,7 +768,7 @@ html[data-theme="light"] .release-year b { text-shadow: 0 0 10px rgba(110, 86, 1
 .gps-vault-fav { margin-left: auto; width: 33px; padding: 0; justify-content: center; }
 .gps-vault-fav.on { color: #f8d477; border-color: rgba(248, 212, 119, 0.34); background: rgba(248, 212, 119, 0.1); }
 .gps-vault-ref { font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.14em; color: rgba(255, 255, 255, 0.48); }
-.gps-vault-content { display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; padding: 24px clamp(24px, 5vw, 72px) 34px; }
+.gps-vault-content { display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; padding: 24px clamp(16px, 2vw, 28px) 34px; }
 .gps-vault-title { max-width: 980px; }
 .gps-vault-eyebrow { font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.18em; color: var(--accent); }
 .gps-vault-title h1 { margin: 10px 0 7px; font-family: var(--display); font-size: clamp(40px, 5vw, 68px); font-weight: 700; line-height: 1.04; letter-spacing: -0.025em; text-wrap: balance; text-shadow: 0 4px 34px rgba(0, 0, 0, 0.6); }
@@ -799,14 +799,14 @@ html[data-theme="light"] .release-year b { text-shadow: 0 0 10px rgba(110, 86, 1
   display: grid;
   grid-template-columns: minmax(0, 1fr) 380px;
   gap: 0;
-  padding: 0 clamp(24px, 5vw, 72px);
+  padding: 0 clamp(16px, 2vw, 28px);
   overflow: hidden;
   background:
     radial-gradient(90% 100% at 0% 120%, color-mix(in srgb, var(--c1) 10%, transparent), transparent 58%),
     #0a0c15;
 }
-.gps-vault-main { min-width: 0; height: 100%; display: flex; flex-direction: column; padding: 22px 48px 24px 0; }
-.gps-vault-side { min-width: 0; height: 100%; display: flex; flex-direction: column; padding: 22px 0 24px 38px; border-left: 1px solid rgba(255, 255, 255, 0.08); }
+.gps-vault-main { min-width: 0; height: 100%; display: flex; flex-direction: column; padding: 22px 32px 24px 0; }
+.gps-vault-side { min-width: 0; height: 100%; display: flex; flex-direction: column; padding: 22px 0 24px 28px; border-left: 1px solid rgba(255, 255, 255, 0.08); }
 .gps-vault-section { padding: 0 0 20px; margin-bottom: 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
 .gps-vault-section-about { padding-bottom: 0; margin-bottom: 0; border-bottom: 0; }
 .gps-vault-section-last { margin-top: auto; padding: 18px 0 0; margin-bottom: 0; border-top: 0; border-bottom: 0; }
