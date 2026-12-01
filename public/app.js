@@ -917,11 +917,16 @@ function renderAcquisitionPage() {
           </div>
           <span class="acq2-tool-meta">本地游戏文件夹</span>
         </div>
-        <div class="acq2-free-row">
-          <input class="input mono" id="acqLocalPath" placeholder="D:\\Game\\某个游戏">
-          <button class="btn btn-ghost btn-sm" type="button" data-action="acq-browse-local">${icon('folder')}浏览</button>
-        </div>
-        <p class="acq2-hint">碰到同签名或疑似同一游戏时，会先询问是否覆盖。</p>
+        <input type="hidden" id="acqLocalPath">
+        <button class="acq2-free-picker" id="acqLocalPicker" type="button" data-action="acq-browse-local" title="选择游戏文件夹">
+          <span class="acq2-free-picker-icon">${icon('folder')}</span>
+          <span class="acq2-free-picker-copy">
+            <b id="acqLocalPathLabel">选择一个包含游戏的文件夹</b>
+            <small id="acqLocalPathNote">点击选择；支持包含 exe、README 的目录</small>
+          </span>
+          <span class="acq2-free-picker-cta">浏览</span>
+        </button>
+        <p class="acq2-hint">选中后点「添加本地游戏」；也可以直接点按钮，先选择再添加。</p>
         <div class="acq2-free-actions">
           <button class="btn btn-soft btn-sm acq2-confirm" id="acqLocalAddBtn" type="button" data-action="acq-add-local" title="选择文件夹并立即添加">${icon('plus')}添加本地游戏</button>
         </div>
@@ -1067,10 +1072,14 @@ async function addLocalGamePath(folderPath) {
     await api('/api/games', { method: 'POST', body: { path } });
   } catch (err) {
     if (err.code === 'GAME_CONFLICT' && err.details && Array.isArray(err.details.conflicts)) {
-      const lines = err.details.conflicts.slice(0, 6).map(c => '• ' + c.name + '：' + (c.reasons || []).join('、')).join('\n');
+      const conflicts = err.details.conflicts.slice(0, 6).map(item => ({
+        name: item.name,
+        reasons: (item.reasons || []).slice(0, 4)
+      }));
       const ok = await confirmDialog({
         title: '检测到可能重复的游戏',
-        text: '这个文件夹可能已经在库里，或者和已有游戏是同一部：\n' + lines + '\n\n覆盖会移除旧的库索引，不会删除旧游戏文件。',
+        text: '这个文件夹可能已经在库里，或与已有游戏是同一部。覆盖会移除旧的库索引，不会删除旧游戏文件。',
+        details: conflicts,
         confirmText: '覆盖并添加',
         danger: true
       });
@@ -1141,6 +1150,12 @@ function syncAcqLocalAction() {
   if (!input || !button) return;
   const hasPath = !!input.value.trim();
   button.title = hasPath ? '按当前路径直接添加' : '选择文件夹并立即添加';
+  const picker = $('#acqLocalPicker');
+  const label = $('#acqLocalPathLabel');
+  const note = $('#acqLocalPathNote');
+  if (picker) picker.classList.toggle('has-path', hasPath);
+  if (label) label.textContent = hasPath ? input.value.trim() : '选择一个包含游戏的文件夹';
+  if (note) note.textContent = hasPath ? '已选择，点「添加本地游戏」加入' : '点击选择；支持包含 exe、README 的目录';
 }
 
 async function addAcqLocal() {
@@ -3539,15 +3554,24 @@ function renderModal() {
 
 function renderConfirmModal() {
   const data = state.modal.data;
+  const details = Array.isArray(data.details) ? data.details : [];
+  const detailsHtml = details.length
+    ? `<div class="confirm-conflicts">${details.map(item => `
+        <div class="confirm-conflict">
+          <b>${esc(item.name || '未命名游戏')}</b>
+          <span>${esc((item.reasons || []).join(' · ') || '疑似重复')}</span>
+        </div>`).join('')}</div>`
+    : '';
   return `
     <div class="modal-layer">
       <div class="modal-backdrop" data-action="close-modal"></div>
       <div class="modal narrow" role="alertdialog" aria-modal="true">
         <div class="modal-body" style="padding-top:26px">
-          <div class="confirm-wrap">
+          <div class="confirm-wrap ${data.danger ? 'is-danger' : ''}">
             <div class="confirm-icon">${icon('alert')}</div>
             <h2 class="modal-title" style="font-size:18px">${esc(data.title || '确认操作')}</h2>
             <p class="confirm-text">${esc(data.text || '')}</p>
+            ${detailsHtml}
             <div class="confirm-actions">
               <button class="btn btn-ghost" type="button" data-action="confirm-no">取消</button>
               <button class="btn ${data.danger ? 'btn-danger' : 'btn-primary'}" type="button" data-action="confirm-yes">${esc(data.confirmText || '确认')}</button>
@@ -3577,9 +3601,9 @@ function closeModal() {
   renderModal();
 }
 
-function confirmDialog({ title, text, confirmText, danger = false }) {
+function confirmDialog({ title, text, confirmText, danger = false, details = null }) {
   return new Promise(resolve => {
-    state.modal = { type: 'confirm', data: { title, text, confirmText, danger, resolve } };
+    state.modal = { type: 'confirm', data: { title, text, confirmText, danger, details, resolve } };
     renderModal();
   });
 }
