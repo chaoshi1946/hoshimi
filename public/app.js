@@ -355,7 +355,7 @@ function loadPreferences() {
     if (sort && SORTS[sort]) state.sort = sort;
     const view = localStorage.getItem('hoshimi:view');
     if (view === 'grid' || view === 'list') state.view = view;
-    state.sidebarCollapsed = localStorage.getItem('hoshimi:sidebar-collapsed') === '1';
+    state.sidebarCollapsed = localStorage.getItem('hoshimi:sidebar-collapsed-v2') === '1';
   } catch {}
 }
 
@@ -3924,6 +3924,17 @@ function bindEvents() {
   document.addEventListener('input', onDocumentInput);
   document.addEventListener('change', onDocumentChange);
   document.addEventListener('keydown', onDocumentKeydown);
+  if (window.chrome?.webview?.addEventListener) {
+    window.chrome.webview.addEventListener('message', event => {
+      const message = event.data;
+      if (!message || message.type !== 'hoshimi-host') return;
+      if (message.action === 'toggle-sidebar') {
+        state.sidebarCollapsed = !state.sidebarCollapsed;
+        try { localStorage.setItem('hoshimi:sidebar-collapsed-v2', state.sidebarCollapsed ? '1' : '0'); } catch {}
+        applySidebarState();
+      }
+    });
+  }
   document.addEventListener('toggle', event => {
     const details = event.target;
     if (!(details instanceof HTMLDetailsElement)) return;
@@ -4061,7 +4072,7 @@ async function handleAction(action, el, event) {
       break;
     case 'toggle-sidebar':
       state.sidebarCollapsed = !state.sidebarCollapsed;
-      try { localStorage.setItem('hoshimi:sidebar-collapsed', state.sidebarCollapsed ? '1' : '0'); } catch {}
+      try { localStorage.setItem('hoshimi:sidebar-collapsed-v2', state.sidebarCollapsed ? '1' : '0'); } catch {}
       applySidebarState();
       break;
     case 'open-settings':

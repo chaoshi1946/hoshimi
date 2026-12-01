@@ -65,18 +65,28 @@
 
   <div class="app-shell">
     <aside class="sidebar">
-      <div class="sidebar-head">
-        <button class="sidebar-toggle" id="sidebarToggle" type="button" data-action="toggle-sidebar" title="收起侧边栏" aria-label="收起侧边栏">
-          <svg class="ic"><use href="#i-chevron-down"/></svg>
-        </button>
-        <div class="sidebar-title">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <defs>
+              <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#c4b5fd"/>
+                <stop offset=".5" stop-color="#f0abfc"/>
+                <stop offset="1" stop-color="#67e8f9"/>
+              </linearGradient>
+            </defs>
+            <path d="M24 4c1.8 11.2 8.8 18.2 20 20-11.2 1.8-18.2 8.8-20 20-1.8-11.2-8.8-18.2-20-20C15.2 22.2 22.2 15.2 24 4Z" fill="url(#brandGrad)"/>
+            <circle cx="36.5" cy="11.5" r="2.2" fill="#f0abfc" opacity=".9"/>
+          </svg>
+        </div>
+        <div class="brand-text">
           <strong>星见</strong>
           <span>HOSHIMI</span>
         </div>
       </div>
 
       <nav class="nav" aria-label="游戏库分类">
-        <div class="nav-label">应用</div>
+        <div class="nav-label">LIBRARY</div>
         <button class="nav-item active" data-tab="all">
           <svg class="ic"><use href="#i-grid"/></svg>
           <span class="nav-text">全部游戏</span>
@@ -102,15 +112,13 @@
           <span class="nav-text">获取游戏</span>
           <em id="countAcquire">0</em>
         </button>
-
-        <div class="nav-label nav-label-edit">编辑</div>
-        <button class="nav-item nav-settings" id="aiChip" data-action="open-settings" title="设置">
-          <svg class="ic"><use href="#i-settings"/></svg>
-          <span class="nav-text" id="aiLabel">设置</span>
-        </button>
       </nav>
 
       <div class="sidebar-foot">
+        <button class="ai-chip" id="aiChip" data-action="open-settings" title="设置">
+          <svg class="ic"><use href="#i-settings"/></svg>
+          <span class="ai-label" id="aiLabel">设置</span>
+        </button>
         <div class="version">HOSHIMI v1.1.0 · LOCAL</div>
       </div>
     </aside>

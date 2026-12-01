@@ -78,6 +78,15 @@ internal sealed class LauncherForm : Form
     private bool _isFullscreen = false;
     private bool _lightTheme;
     private Rectangle _windowedBounds = new Rectangle(0, 0, 1500, 900);
+    private Panel? _titleBar;
+    private Button? _sidebarButton;
+    private Button? _appMenuButton;
+    private Button? _editMenuButton;
+    private Button? _minimizeButton;
+    private Button? _maximizeButton;
+    private Button? _closeButton;
+    private ContextMenuStrip? _appMenu;
+    private ContextMenuStrip? _editMenu;
 
     public LauncherForm()
     {
@@ -90,10 +99,11 @@ internal sealed class LauncherForm : Form
 
         Text = AppTitle;
         StartPosition = FormStartPosition.CenterScreen;
-        FormBorderStyle = FormBorderStyle.Sizable;
+        FormBorderStyle = FormBorderStyle.None;
         WindowState = FormWindowState.Normal;
         ClientSize = new Size(initialWidth, initialHeight);
         MinimumSize = new Size(1000, 640);
+        Padding = new Padding(1);
         KeyPreview = true;
         BackColor = Color.FromArgb(5, 6, 11);
         ForeColor = Color.FromArgb(238, 240, 248);
@@ -108,6 +118,8 @@ internal sealed class LauncherForm : Form
             Icon = SystemIcons.Application;
         }
 
+        BuildTitleBar();
+
         Shown += async (_, _) =>
         {
             ApplyWindowTheme(false);
@@ -115,6 +127,205 @@ internal sealed class LauncherForm : Form
             await StartAsync();
         };
     }
+
+    private void BuildTitleBar()
+    {
+        Panel bar = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 60,
+            BackColor = Color.FromArgb(10, 12, 21),
+            Padding = new Padding(4, 0, 4, 0)
+        };
+        _titleBar = bar;
+
+        FlowLayoutPanel left = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Left,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            BackColor = Color.Transparent,
+            Margin = Padding.Empty,
+            Padding = new Padding(0, 12, 0, 0)
+        };
+
+        _sidebarButton = MakeTitleButton("☰", 38);
+        _sidebarButton.AccessibleName = "展开 / 收起侧边栏";
+        _sidebarButton.Click += (_, _) => ToggleSidebar();
+
+        _appMenuButton = MakeTitleButton("应用", 56);
+        _editMenuButton = MakeTitleButton("编辑", 56);
+        _appMenu = BuildAppMenu();
+        _editMenu = BuildEditMenu();
+        _appMenuButton.Click += (_, _) => _appMenu.Show(_appMenuButton, new Point(0, _appMenuButton.Height + 2));
+        _editMenuButton.Click += (_, _) => _editMenu.Show(_editMenuButton, new Point(0, _editMenuButton.Height + 2));
+
+        left.Controls.Add(_sidebarButton);
+        left.Controls.Add(_appMenuButton);
+        left.Controls.Add(_editMenuButton);
+        bar.Controls.Add(left);
+
+        FlowLayoutPanel right = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Right,
+            Width = 142,
+            FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false,
+            BackColor = Color.Transparent,
+            Margin = Padding.Empty,
+            Padding = new Padding(0, 12, 0, 0)
+        };
+        _closeButton = MakeWindowButton("✕", 44);
+        _maximizeButton = MakeWindowButton("□", 42);
+        _minimizeButton = MakeWindowButton("—", 42);
+        _closeButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(196, 43, 28);
+        _closeButton.FlatAppearance.MouseDownBackColor = Color.FromArgb(150, 30, 20);
+        _closeButton.Click += (_, _) => Close();
+        _maximizeButton.Click += (_, _) => ToggleMaximize();
+        _minimizeButton.Click += (_, _) => WindowState = FormWindowState.Minimized;
+        right.Controls.Add(_closeButton);
+        right.Controls.Add(_maximizeButton);
+        right.Controls.Add(_minimizeButton);
+        bar.Controls.Add(right);
+
+        bar.MouseDown += (_, e) =>
+        {
+            if (e.Button != MouseButtons.Left) return;
+            ReleaseCapture();
+            SendMessage(Handle, 0xA1, (IntPtr)0x2, IntPtr.Zero);
+        };
+        bar.DoubleClick += (_, _) => ToggleMaximize();
+
+        Controls.Add(bar);
+    }
+
+    private Button MakeTitleButton(string text, int width)
+    {
+        Button button = new Button
+        {
+            Text = text,
+            Width = width,
+            Height = 36,
+            FlatStyle = FlatStyle.Flat,
+            FlatAppearance =
+            {
+                BorderSize = 0,
+                MouseOverBackColor = Color.FromArgb(33, 37, 54),
+                MouseDownBackColor = Color.FromArgb(43, 48, 69)
+            },
+            BackColor = Color.Transparent,
+            ForeColor = Color.FromArgb(210, 214, 228),
+            Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular),
+            Cursor = Cursors.Hand,
+            TabStop = false,
+            UseVisualStyleBackColor = false,
+            Margin = new Padding(2, 0, 2, 0)
+        };
+        return button;
+    }
+
+    private Button MakeWindowButton(string text, int width)
+    {
+        Button button = MakeTitleButton(text, width);
+        button.Font = new Font("Segoe UI", 11F, FontStyle.Regular);
+        button.Margin = new Padding(0);
+        return button;
+    }
+
+    private ContextMenuStrip BuildMenu()
+    {
+        return new ContextMenuStrip
+        {
+            ShowImageMargin = false,
+            ShowCheckMargin = false,
+            BackColor = Color.FromArgb(20, 23, 38),
+            ForeColor = Color.FromArgb(220, 224, 238),
+            Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular)
+        };
+    }
+
+    private ContextMenuStrip BuildAppMenu()
+    {
+        ContextMenuStrip menu = BuildMenu();
+        ToolStripMenuItem about = new ToolStripMenuItem("关于 星见");
+        about.Click += (_, _) => MessageBox.Show(this,
+            "星见 · Galgame Library\n版本 1.1.0",
+            "关于 星见",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Information);
+        ToolStripMenuItem exit = new ToolStripMenuItem("退出");
+        exit.Click += (_, _) => Close();
+        menu.Items.Add(about);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(exit);
+        return menu;
+    }
+
+    private ContextMenuStrip BuildEditMenu()
+    {
+        ContextMenuStrip menu = BuildMenu();
+        AddEditItem(menu, "撤销", Keys.Control | Keys.Z, "undo");
+        AddEditItem(menu, "重做", Keys.Control | Keys.Y, "redo");
+        menu.Items.Add(new ToolStripSeparator());
+        AddEditItem(menu, "剪切", Keys.Control | Keys.X, "cut");
+        AddEditItem(menu, "复制", Keys.Control | Keys.C, "copy");
+        AddEditItem(menu, "粘贴", Keys.Control | Keys.V, "paste");
+        AddEditItem(menu, "删除", Keys.Delete, "delete");
+        AddEditItem(menu, "全选", Keys.Control | Keys.A, "selectAll");
+        return menu;
+    }
+
+    private void AddEditItem(ContextMenuStrip menu, string text, Keys shortcut, string command)
+    {
+        ToolStripMenuItem item = new ToolStripMenuItem(text)
+        {
+            ShortcutKeys = shortcut,
+            ShowShortcutKeys = true
+        };
+        item.Click += (_, _) => RunWebEdit(command);
+        menu.Items.Add(item);
+    }
+
+    private async void RunWebEdit(string command)
+    {
+        try
+        {
+            if (_webView?.CoreWebView2 == null) return;
+            _webView.Focus();
+            await _webView.CoreWebView2.ExecuteScriptAsync("document.execCommand('" + command + "')");
+        }
+        catch { }
+    }
+
+    private void ToggleSidebar()
+    {
+        try
+        {
+            _webView?.CoreWebView2?.PostWebMessageAsJson("{\"type\":\"hoshimi-host\",\"action\":\"toggle-sidebar\"}");
+        }
+        catch { }
+    }
+
+    private void ToggleMaximize()
+    {
+        if (WindowState == FormWindowState.Maximized)
+        {
+            WindowState = FormWindowState.Normal;
+        }
+        else
+        {
+            MaximizedBounds = (Screen.FromControl(this) ?? Screen.PrimaryScreen!).WorkingArea;
+            WindowState = FormWindowState.Maximized;
+        }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool ReleaseCapture();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
     private void SetFullscreen(bool fullscreen)
     {
@@ -152,6 +363,51 @@ internal sealed class LauncherForm : Form
         return base.ProcessCmdKey(ref msg, keyData);
     }
 
+    protected override void WndProc(ref Message m)
+    {
+        const int WM_NCHITTEST = 0x84;
+        const int HTCLIENT = 1;
+        const int HTLEFT = 10;
+        const int HTRIGHT = 11;
+        const int HTTOP = 12;
+        const int HTTOPLEFT = 13;
+        const int HTTOPRIGHT = 14;
+        const int HTBOTTOM = 15;
+        const int HTBOTTOMLEFT = 16;
+        const int HTBOTTOMRIGHT = 17;
+
+        if (m.Msg == WM_NCHITTEST && WindowState == FormWindowState.Normal)
+        {
+            base.WndProc(ref m);
+            if ((int)m.Result == HTCLIENT)
+            {
+                Point point = PointToClient(Cursor.Position);
+                const int edge = 7;
+                bool left = point.X <= edge;
+                bool right = point.X >= ClientSize.Width - edge;
+                bool top = point.Y <= edge;
+                bool bottom = point.Y >= ClientSize.Height - edge;
+                int hit = 0;
+                if (top && left) hit = HTTOPLEFT;
+                else if (top && right) hit = HTTOPRIGHT;
+                else if (bottom && left) hit = HTBOTTOMLEFT;
+                else if (bottom && right) hit = HTBOTTOMRIGHT;
+                else if (left) hit = HTLEFT;
+                else if (right) hit = HTRIGHT;
+                else if (top) hit = HTTOP;
+                else if (bottom) hit = HTBOTTOM;
+                if (hit != 0)
+                {
+                    m.Result = (IntPtr)hit;
+                    return;
+                }
+            }
+            return;
+        }
+
+        base.WndProc(ref m);
+    }
+
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
@@ -168,6 +424,28 @@ internal sealed class LauncherForm : Form
             BackColor = background;
             ForeColor = foreground;
             if (_webView != null) _webView.DefaultBackgroundColor = background;
+            if (_titleBar != null) _titleBar.BackColor = background;
+            foreach (Button? button in new[] { _sidebarButton, _appMenuButton, _editMenuButton, _minimizeButton, _maximizeButton, _closeButton })
+            {
+                if (button == null || button == _closeButton) continue;
+                button.ForeColor = foreground;
+                button.FlatAppearance.MouseOverBackColor = light
+                    ? Color.FromArgb(232, 226, 240)
+                    : Color.FromArgb(33, 37, 54);
+                button.FlatAppearance.MouseDownBackColor = light
+                    ? Color.FromArgb(220, 212, 232)
+                    : Color.FromArgb(43, 48, 69);
+            }
+            if (_appMenu != null)
+            {
+                _appMenu.BackColor = background;
+                _appMenu.ForeColor = foreground;
+            }
+            if (_editMenu != null)
+            {
+                _editMenu.BackColor = background;
+                _editMenu.ForeColor = foreground;
+            }
         }
         catch { }
         ApplyDwmTheme(light);
@@ -235,11 +513,15 @@ internal sealed class LauncherForm : Form
 
         _webView = new WebView2
         {
-            Dock = DockStyle.Fill,
+            Dock = DockStyle.None,
+            Location = new Point(0, _titleBar?.Height ?? 60),
+            Size = new Size(ClientSize.Width, Math.Max(0, ClientSize.Height - (_titleBar?.Height ?? 60))),
+            Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
             DefaultBackgroundColor = Color.FromArgb(5, 6, 11),
             Visible = true
         };
         Controls.Add(_webView);
+        _titleBar?.BringToFront();
 
         CoreWebView2Environment environment = await CoreWebView2Environment.CreateAsync(
             null,
@@ -267,8 +549,7 @@ internal sealed class LauncherForm : Form
                 string theme = root.TryGetProperty("theme", out JsonElement themeEl) ? (themeEl.GetString() ?? "") : "";
                 BeginInvoke(new Action(() =>
                 {
-                    if (action == "toggle-fullscreen") SetFullscreen(!_isFullscreen);
-                    else if (action == "close") Close();
+                    if (action == "close") Close();
                     else if (action == "minimize") WindowState = FormWindowState.Minimized;
                     else if (action == "theme") ApplyWindowTheme(theme == "light");
                 }));
