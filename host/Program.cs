@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -85,6 +86,7 @@ internal sealed class LauncherForm : Form
     private Button? _minimizeButton;
     private Button? _maximizeButton;
     private Button? _closeButton;
+    private Label? _appNameLabel;
     private ContextMenuStrip? _appMenu;
     private ContextMenuStrip? _editMenu;
 
@@ -133,11 +135,12 @@ internal sealed class LauncherForm : Form
         Panel bar = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 60,
-            BackColor = Color.FromArgb(10, 12, 21),
+            Height = 48,
+            BackColor = Color.FromArgb(9, 11, 20),
             Padding = new Padding(4, 0, 4, 0)
         };
         _titleBar = bar;
+        bar.Paint += PaintTitleBar;
 
         FlowLayoutPanel left = new FlowLayoutPanel
         {
@@ -148,15 +151,15 @@ internal sealed class LauncherForm : Form
             WrapContents = false,
             BackColor = Color.Transparent,
             Margin = Padding.Empty,
-            Padding = new Padding(0, 12, 0, 0)
+            Padding = new Padding(0, 8, 0, 0)
         };
 
-        _sidebarButton = MakeTitleButton("☰", 38);
+        _sidebarButton = MakeTitleButton("☰", 32);
         _sidebarButton.AccessibleName = "展开 / 收起侧边栏";
         _sidebarButton.Click += (_, _) => ToggleSidebar();
 
-        _appMenuButton = MakeTitleButton("应用", 56);
-        _editMenuButton = MakeTitleButton("编辑", 56);
+        _appMenuButton = MakeTitleButton("应用", 48);
+        _editMenuButton = MakeTitleButton("编辑", 48);
         _appMenu = BuildAppMenu();
         _editMenu = BuildEditMenu();
         _appMenuButton.Click += (_, _) => _appMenu.Show(_appMenuButton, new Point(0, _appMenuButton.Height + 2));
@@ -165,21 +168,34 @@ internal sealed class LauncherForm : Form
         left.Controls.Add(_sidebarButton);
         left.Controls.Add(_appMenuButton);
         left.Controls.Add(_editMenuButton);
+        Label appName = new Label
+        {
+            Text = "星见",
+            Width = 54,
+            Height = 32,
+            TextAlign = ContentAlignment.MiddleLeft,
+            ForeColor = Color.FromArgb(150, 156, 178),
+            Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular),
+            BackColor = Color.Transparent,
+            Margin = new Padding(12, 0, 0, 0)
+        };
+        _appNameLabel = appName;
+        left.Controls.Add(appName);
         bar.Controls.Add(left);
 
         FlowLayoutPanel right = new FlowLayoutPanel
         {
             Dock = DockStyle.Right,
-            Width = 142,
+            Width = 126,
             FlowDirection = FlowDirection.RightToLeft,
             WrapContents = false,
             BackColor = Color.Transparent,
             Margin = Padding.Empty,
-            Padding = new Padding(0, 12, 0, 0)
+            Padding = new Padding(0, 8, 0, 0)
         };
-        _closeButton = MakeWindowButton("✕", 44);
-        _maximizeButton = MakeWindowButton("□", 42);
-        _minimizeButton = MakeWindowButton("—", 42);
+        _closeButton = MakeWindowButton("✕", 38);
+        _maximizeButton = MakeWindowButton("□", 36);
+        _minimizeButton = MakeWindowButton("—", 36);
         _closeButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(196, 43, 28);
         _closeButton.FlatAppearance.MouseDownBackColor = Color.FromArgb(150, 30, 20);
         _closeButton.Click += (_, _) => Close();
@@ -201,13 +217,27 @@ internal sealed class LauncherForm : Form
         Controls.Add(bar);
     }
 
+    private void PaintTitleBar(object? sender, PaintEventArgs e)
+    {
+        if (sender is not Panel bar) return;
+        Color top = _lightTheme ? Color.FromArgb(250, 247, 240) : Color.FromArgb(13, 15, 27);
+        Color bottom = _lightTheme ? Color.FromArgb(242, 236, 226) : Color.FromArgb(7, 9, 17);
+        Color border = _lightTheme ? Color.FromArgb(225, 217, 207) : Color.FromArgb(29, 33, 50);
+        using (LinearGradientBrush brush = new LinearGradientBrush(bar.ClientRectangle, top, bottom, 90F))
+        {
+            e.Graphics.FillRectangle(brush, bar.ClientRectangle);
+        }
+        using Pen pen = new Pen(border, 1F);
+        e.Graphics.DrawLine(pen, 0, bar.Height - 1, bar.Width, bar.Height - 1);
+    }
+
     private Button MakeTitleButton(string text, int width)
     {
         Button button = new Button
         {
             Text = text,
             Width = width,
-            Height = 36,
+            Height = 32,
             FlatStyle = FlatStyle.Flat,
             FlatAppearance =
             {
@@ -229,7 +259,7 @@ internal sealed class LauncherForm : Form
     private Button MakeWindowButton(string text, int width)
     {
         Button button = MakeTitleButton(text, width);
-        button.Font = new Font("Segoe UI", 11F, FontStyle.Regular);
+        button.Font = new Font("Segoe UI", 10.5F, FontStyle.Regular);
         button.Margin = new Padding(0);
         return button;
     }
@@ -446,6 +476,13 @@ internal sealed class LauncherForm : Form
                 _editMenu.BackColor = background;
                 _editMenu.ForeColor = foreground;
             }
+            if (_appNameLabel != null)
+            {
+                _appNameLabel.ForeColor = light
+                    ? Color.FromArgb(116, 106, 124)
+                    : Color.FromArgb(150, 156, 178);
+            }
+            _titleBar?.Invalidate();
         }
         catch { }
         ApplyDwmTheme(light);
