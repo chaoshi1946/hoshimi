@@ -506,9 +506,9 @@ img { display: block; max-width: 100%; }
 .gps-store-hero h1, .gps-official-hero h1 { margin: 12px 0 8px; font-family: var(--display); font-size: clamp(40px, 5vw, 68px); font-weight: 700; line-height: 1.04; letter-spacing: -0.02em; max-width: 880px; text-wrap: balance; }
 .gps-store-original { font-family: var(--mono); font-size: 11px; color: var(--faint); }
 .gps-official-original { margin-top: 7px; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.04em; color: var(--faint); }
-.release-year { display: inline-flex; align-items: center; gap: 7px; margin-left: 9px; padding: 2px 7px 2px 8px; border-radius: 999px; background: rgba(196, 181, 253, 0.09); color: var(--faint); font-size: 0.92em; letter-spacing: 0.08em; vertical-align: middle; white-space: nowrap; }
-.release-year::before { content: ""; width: 1px; height: 9px; background: linear-gradient(180deg, transparent, var(--accent), transparent); opacity: 0.9; }
-.release-year b { color: var(--accent); font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-shadow: 0 0 12px rgba(196, 181, 253, 0.45); }
+.release-year { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; margin-left: 12px; padding: 3px 8px; border-radius: 999px; background: rgba(196, 181, 253, 0.09); color: var(--faint); font-size: 0.92em; letter-spacing: 0.08em; line-height: 1; vertical-align: middle; white-space: nowrap; }
+.release-year::before { content: "·"; position: absolute; left: -9px; top: 50%; transform: translateY(-52%); color: var(--faint); font-size: 12px; line-height: 1; opacity: 0.8; }
+.release-year b { color: var(--accent); font-family: var(--mono); font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: 0.12em; text-shadow: 0 0 12px rgba(196, 181, 253, 0.45); }
 html[data-theme="light"] .release-year { background: rgba(110, 86, 198, 0.075); }
 html[data-theme="light"] .release-year b { text-shadow: 0 0 10px rgba(110, 86, 198, 0.22); }
 .gps-store-tags, .gps-official-tags, .gps-archive-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 0; }
