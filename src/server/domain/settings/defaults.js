@@ -10,7 +10,7 @@ const DEFAULT_ROOTS = [
   'C:\\Games',
 ];
 
-const DEFAULT_COVER_PROMPT = '只选择可靠 galgame 资料页或官网：VNDB、Steam、官方站点、萌娘百科、TouchGAL、Moyu、小黑盒、Bangumi、DLsite、Getchu。必须和游戏标题 / 原名 / 开发商匹配；只选标题图 / 包装图 / key visual 页面；拒绝截图、CG、壁纸、二手中古、拍卖、攻略和下载页。';
+const DEFAULT_COVER_PROMPT = '只选择可靠 galgame 资料页、官网或公共游戏资料库（Wikipedia、IGDB、MobyGames、Giant Bomb、MyAnimeList、AniList、Metacritic）：VNDB、Steam、官方站点、萌娘百科、TouchGAL、Moyu、小黑盒、Bangumi、DLsite、Getchu。必须和游戏标题 / 原名 / 开发商匹配；只选标题图 / 包装图 / key visual 页面；拒绝截图、CG、壁纸、二手中古、拍卖、攻略和下载页。';
 
 const RECENT_PLAY_FILTERS = ['3d', '7d', '30d', '365d'];
 const DEFAULT_RECENT_PLAY_FILTER = '30d';
@@ -33,6 +33,18 @@ const DEFAULT_COVER_SOURCES = [
   'touchgal.ink',
   'moyu.moe',
   'xiaoheihe.cn',
+  // Public game / anime databases for well-known titles.
+  'wikipedia.org',
+  'wikimedia.org',
+  'myanimelist.net',
+  'anilist.co',
+  'igdb.com',
+  'mobygames.com',
+  'giantbomb.com',
+  'metacritic.com',
+  'opencritic.com',
+  'thegamesdb.net',
+  'fandom.com',
 ];
 
 function createDefaultSettings(defaultRoot) {
