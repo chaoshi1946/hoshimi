@@ -206,12 +206,7 @@ internal sealed class LauncherForm : Form
         right.Controls.Add(_minimizeButton);
         bar.Controls.Add(right);
 
-        bar.MouseDown += (_, e) =>
-        {
-            if (e.Button != MouseButtons.Left) return;
-            ReleaseCapture();
-            SendMessage(Handle, 0xA1, (IntPtr)0x2, IntPtr.Zero);
-        };
+        bar.MouseDown += TitleBarMouseDown;
         bar.DoubleClick += (_, _) => ToggleMaximize();
 
         Controls.Add(bar);
@@ -336,6 +331,39 @@ internal sealed class LauncherForm : Form
             _webView?.CoreWebView2?.PostWebMessageAsJson("{\"type\":\"hoshimi-host\",\"action\":\"toggle-sidebar\"}");
         }
         catch { }
+    }
+
+    private void TitleBarMouseDown(object? sender, MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left) return;
+        ReleaseCapture();
+        SendMessage(Handle, 0xA1, (IntPtr)0x2, IntPtr.Zero);
+        ApplySnapAfterDrag();
+    }
+
+    private void ApplySnapAfterDrag()
+    {
+        if (WindowState != FormWindowState.Normal) return;
+        Rectangle work = Screen.FromPoint(Cursor.Position).WorkingArea;
+        Point point = Cursor.Position;
+        const int threshold = 8;
+
+        if (point.Y <= work.Top + threshold)
+        {
+            _windowedBounds = Bounds;
+            MaximizedBounds = work;
+            WindowState = FormWindowState.Maximized;
+            return;
+        }
+        if (point.X <= work.Left + threshold)
+        {
+            Bounds = new Rectangle(work.Left, work.Top, work.Width / 2, work.Height);
+            return;
+        }
+        if (point.X >= work.Right - threshold)
+        {
+            Bounds = new Rectangle(work.Left + work.Width / 2, work.Top, work.Width / 2, work.Height);
+        }
     }
 
     private void ToggleMaximize()
