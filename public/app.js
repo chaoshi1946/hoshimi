@@ -928,6 +928,7 @@ function renderAcquisitionPage() {
         </button>
         <p class="acq2-hint">选中后点「添加本地游戏」；也可以直接点按钮，先选择再添加。</p>
         <div class="acq2-free-actions">
+          <button class="btn btn-ghost btn-sm" type="button" data-action="acq-batch-local">${icon('grid')}批量选择</button>
           <button class="btn btn-soft btn-sm acq2-confirm" id="acqLocalAddBtn" type="button" data-action="acq-add-local" title="选择文件夹并立即添加">${icon('plus')}添加本地游戏</button>
         </div>
       </section>
@@ -1065,7 +1066,7 @@ function openAcquisitionPage() {
   loadAcquisition();
 }
 
-async function addLocalGamePath(folderPath) {
+async function addLocalGamePath(folderPath, { silent = false } = {}) {
   const path = String(folderPath || '').trim();
   if (!path) { toast('先选择一个游戏文件夹', 'warn'); return false; }
   try {
@@ -1090,7 +1091,7 @@ async function addLocalGamePath(folderPath) {
     }
   }
   await refreshState({ silent: true });
-  toast('已添加本地游戏', 'success');
+  if (!silent) toast('已添加本地游戏', 'success');
   return true;
 }
 
@@ -1178,6 +1179,42 @@ async function addAcqLocal() {
   if (ok) {
     input.value = '';
     syncAcqLocalAction();
+  }
+}
+
+async function batchAcqLocal() {
+  if (state.busy.batchLocal) return;
+  state.busy.batchLocal = true;
+  try {
+    const picked = await api('/api/dialog/folders', {
+      method: 'POST',
+      body: { title: '选择游戏文件夹（可多选）' }
+    });
+    const paths = Array.isArray(picked.paths) ? picked.paths : [];
+    if (!paths.length) return;
+    toast(`已选择 ${paths.length} 个文件夹，正在导入…`, 'info', 5000);
+    let added = 0;
+    let skipped = 0;
+    for (const folderPath of paths) {
+      try {
+        if (await addLocalGamePath(folderPath, { silent: true })) added++;
+        else skipped++;
+      } catch (err) {
+        skipped++;
+        toast(err.message, 'error');
+      }
+    }
+    await refreshState({ silent: true });
+    toast(
+      added
+        ? `批量导入完成：新增 ${added} 个${skipped ? `，跳过 ${skipped} 个` : ''}`
+        : `没有新增游戏${skipped ? `，跳过 ${skipped} 个` : ''}`,
+      added ? 'success' : 'info'
+    );
+  } catch (err) {
+    toast(err.message, 'error');
+  } finally {
+    state.busy.batchLocal = false;
   }
 }
 
@@ -3975,6 +4012,9 @@ async function handleAction(action, el, event) {
       break;
     case 'acq-add-local':
       await addAcqLocal();
+      break;
+    case 'acq-batch-local':
+      await batchAcqLocal();
       break;
     case 'acq-browse-target':
       await browseAcqTarget();

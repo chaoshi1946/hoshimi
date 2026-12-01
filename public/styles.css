@@ -3281,7 +3281,7 @@ html[data-theme="light"] .acq2-free-picker { background: #fffefa; border-color: 
 html[data-theme="light"] .acq2-free-picker:hover,
 html[data-theme="light"] .acq2-free-picker.has-path { border-color: rgba(110, 86, 198, 0.28); background: rgba(110, 86, 198, 0.045); }
 html[data-theme="light"] .acq2-free-picker-icon { background: rgba(110, 86, 198, 0.09); border-color: rgba(110, 86, 198, 0.14); }
-.acq2-root-actions, .acq2-free-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
+.acq2-root-actions, .acq2-free-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 .acq2-confirm {
   min-width: 140px;
   justify-content: center;

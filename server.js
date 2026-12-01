@@ -95,7 +95,7 @@ const { handleScanRoutes } = require('./src/server/http/routes/scans');
 const { handleGameRoutes } = require('./src/server/http/routes/games');
 const { handleGameExtraRoutes } = require('./src/server/http/routes/game-extra');
 const { createRequestHandler } = require('./src/server/http/request-handler');
-const { openFolder, revealFile, runPowerShell, chooseFolder, chooseFile } = require('./src/server/infrastructure/windows/shell');
+const { openFolder, revealFile, runPowerShell, chooseFolder, chooseFolders, chooseFile } = require('./src/server/infrastructure/windows/shell');
 const { handleDownloadRoutes } = require('./src/server/http/routes/downloads');
 const { discoverScanEntries } = require('./src/server/application/scan/discover-entries');
 const { detectScanEntries } = require('./src/server/application/scan/detect-scan-entries');
@@ -1169,6 +1169,12 @@ async function handleApi(req, res, pathname, query) {
     const body = await readBody(req);
     const selected = await chooseFolder(body.title || '选择文件夹', body.initialDir);
     return sendJson(res, 200, { ok: true, path: selected || null, cancelled: !selected });
+  }
+
+  if (method === 'POST' && pathname === '/api/dialog/folders') {
+    const body = await readBody(req);
+    const paths = await chooseFolders(body.title || '选择游戏文件夹（可多选）');
+    return sendJson(res, 200, { ok: true, paths, cancelled: paths.length === 0 });
   }
 
   if (method === 'POST' && pathname === '/api/dialog/image') {
