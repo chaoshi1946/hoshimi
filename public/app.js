@@ -1789,6 +1789,9 @@ function renderShelf(list) {
         ).join('')}
       </div>`
     : '';
+  const shelfHint = state.tab === 'recent'
+    ? ''
+    : `<span class="shelf-hint">${esc(SORTS[state.sort])} · 点击查看详情 · 右键更多</span>`;
   return `
     <div class="shelf-head">
       <div class="shelf-title">
@@ -1798,7 +1801,7 @@ function renderShelf(list) {
       </div>
       <div class="shelf-controls">
         ${recentFilter}
-        <span class="shelf-hint">${esc(SORTS[state.sort])} · 点击查看详情 · 右键更多</span>
+        ${shelfHint}
       </div>
     </div>`;
 }
