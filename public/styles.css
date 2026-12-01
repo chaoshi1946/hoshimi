@@ -3235,10 +3235,6 @@ html[data-theme="light"] .acq2-tool, html[data-theme="light"] .acq2-tasks { back
   background: linear-gradient(100deg, rgba(196, 181, 253, 0.3), rgba(103, 232, 249, 0.16));
   box-shadow: 0 0 0 1px rgba(196, 181, 253, 0.12), 0 10px 28px -16px rgba(196, 181, 253, 0.95);
 }
-.acq2-confirm.has-path {
-  border-color: rgba(196, 181, 253, 0.62);
-  box-shadow: 0 0 0 1px rgba(196, 181, 253, 0.14), 0 0 20px -8px rgba(196, 181, 253, 0.48), 0 10px 28px -18px rgba(196, 181, 253, 0.9);
-}
 html[data-theme="light"] .acq2-confirm {
   border-color: rgba(110, 86, 198, 0.28);
   background: linear-gradient(100deg, rgba(110, 86, 198, 0.13), rgba(15, 138, 148, 0.06));
@@ -3247,10 +3243,6 @@ html[data-theme="light"] .acq2-confirm {
 html[data-theme="light"] .acq2-confirm:hover {
   border-color: rgba(110, 86, 198, 0.5);
   background: linear-gradient(100deg, rgba(110, 86, 198, 0.2), rgba(15, 138, 148, 0.1));
-}
-html[data-theme="light"] .acq2-confirm.has-path {
-  border-color: rgba(110, 86, 198, 0.55);
-  box-shadow: 0 0 0 1px rgba(110, 86, 198, 0.12), 0 0 18px -8px rgba(110, 86, 198, 0.35), 0 8px 24px -20px rgba(110, 86, 198, 0.8);
 }
 .acq2-download-head {
   grid-column: 1 / -1;

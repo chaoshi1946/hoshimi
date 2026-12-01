@@ -1140,7 +1140,6 @@ function syncAcqLocalAction() {
   const button = $('#acqLocalAddBtn');
   if (!input || !button) return;
   const hasPath = !!input.value.trim();
-  button.classList.toggle('has-path', hasPath);
   button.title = hasPath ? '按当前路径直接添加' : '选择文件夹并立即添加';
 }
 
