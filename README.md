@@ -200,6 +200,13 @@ tools/THIRD-PARTY-NOTICES.txt  # 第三方声明
 
 仍依赖 Windows 系统的 **WebView2 Runtime**（Windows 10/11 通常自带）。如果要做到连 WebView2 都完全不依赖系统，需要另外分发 Fixed Version Runtime，体积会显著增加；当前版本不包含它。
 
+## 迁移与打包
+
+- 分层说明：[docs/architecture.md](docs/architecture.md)
+- 迁移进度：[docs/migration-plan.md](docs/migration-plan.md)
+- 便携打包：[docs/packaging.md](docs/packaging.md)
+- 一键打包：`npm run package`
+
 ## 声明
 
 星见只是本地文件管理器 + 启动器，不包含、不分发任何游戏内容。游戏版权归各自权利方所有；请确保你拥有所启动游戏的合法使用权。

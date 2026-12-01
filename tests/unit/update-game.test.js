@@ -1,0 +1,97 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { applyGamePatch } = require('../../src/server/application/game/update-game');
+
+function fixture() {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hoshimi-update-'));
+  fs.writeFileSync(path.join(folder, 'game.exe'), 'fixture');
+  return folder;
+}
+
+function game(folder) {
+  return {
+    id: 'g_test',
+    folderPath: folder,
+    name: 'Old',
+    originalTitle: '',
+    description: '',
+    tags: [],
+    entry: null,
+    userEdited: { name: false, description: false, tags: false, entry: false },
+    favorite: false,
+    args: '',
+    runAsAdmin: false,
+    accent: ['#111111', '#222222'],
+  };
+}
+
+test('patch applies editable fields and editor flags', () => {
+  const folder = fixture();
+  const value = game(folder);
+  const result = applyGamePatch(value, {
+    name: '  New Name  ',
+    description: ' Desc ',
+    originalTitle: ' Original ',
+    tags: [' one ', '', 2, ' two '],
+  });
+  assert.equal(value.name, 'New Name');
+  assert.equal(value.description, 'Desc');
+  assert.equal(value.originalTitle, 'Original');
+  assert.deepEqual(value.tags, ['one', 'two']);
+  assert.equal(value.userEdited.name, true);
+  assert.equal(value.userEdited.description, true);
+  assert.equal(value.userEdited.tags, true);
+  assert.equal(result.favoriteChanged, false);
+  fs.rmSync(folder, { recursive: true, force: true });
+});
+
+test('patch validates non-empty name', () => {
+  const folder = fixture();
+  assert.throws(
+    () => applyGamePatch(game(folder), { name: '   ' }),
+    (error) => error.code === 'EMPTY_NAME',
+  );
+  fs.rmSync(folder, { recursive: true, force: true });
+});
+
+test('patch accepts a valid entry and rejects traversal', () => {
+  const folder = fixture();
+  const value = game(folder);
+  applyGamePatch(value, { entry: 'game.exe' });
+  assert.equal(value.entry, 'game.exe');
+  assert.equal(value.userEdited.entry, true);
+  assert.throws(
+    () => applyGamePatch(value, { entry: '../outside.exe' }),
+    (error) => error.code === 'ENTRY_NOT_FOUND',
+  );
+  fs.rmSync(folder, { recursive: true, force: true });
+});
+
+test('favorite changes are reported for collection synchronization', () => {
+  const folder = fixture();
+  const value = game(folder);
+  const result = applyGamePatch(value, { favorite: true });
+  assert.equal(value.favorite, true);
+  assert.equal(result.favoriteChanged, true);
+  fs.rmSync(folder, { recursive: true, force: true });
+});
+
+test('patch can clear entry and clamps tags', () => {
+  const folder = fixture();
+  const value = game(folder);
+  value.entry = 'game.exe';
+  applyGamePatch(value, {
+    entry: '',
+    tags: Array.from({ length: 20 }, (_, index) => `tag${index}`),
+    args: 'x'.repeat(600),
+  });
+  assert.equal(value.entry, null);
+  assert.equal(value.tags.length, 12);
+  assert.equal(value.args.length, 500);
+  fs.rmSync(folder, { recursive: true, force: true });
+});

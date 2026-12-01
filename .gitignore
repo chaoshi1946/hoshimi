@@ -1,0 +1,10 @@
+data/
+data-backup-*/
+dist/
+runtime/
+tools/
+host/bin/
+host/obj/
+node_modules/
+*.log
+.DS_Store
