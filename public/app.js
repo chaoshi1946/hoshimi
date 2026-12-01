@@ -905,7 +905,7 @@ function renderAcquisitionPage() {
         <div class="acq2-root-grid">${rootRows}</div>
         <p class="acq2-hint">扫描时只处理一级子文件夹；库目录外的自由选择不会被标记失效。</p>
         <div class="acq2-root-actions">
-          <button class="btn btn-soft btn-sm acq2-confirm" type="button" data-action="acq-add-root">${icon('plus')}添加文件夹</button>
+          <button class="btn btn-soft btn-sm acq2-confirm is-strong" type="button" data-action="acq-add-root">${icon('plus')}添加文件夹</button>
         </div>
       </section>
 
@@ -923,7 +923,10 @@ function renderAcquisitionPage() {
         </div>
         <p class="acq2-hint">碰到同签名或疑似同一游戏时，会先询问是否覆盖。</p>
         <div class="acq2-free-actions">
-          <button class="btn btn-soft btn-sm acq2-confirm" type="button" data-action="acq-add-local">${icon('plus')}添加本地游戏</button>
+          <button class="btn btn-sm acq2-confirm is-empty" id="acqLocalAddBtn" type="button" data-action="acq-add-local" title="选择文件夹并立即添加">
+            <span class="acq2-confirm-empty">${icon('folder')}选择并添加</span>
+            <span class="acq2-confirm-path">${icon('plus')}添加此路径</span>
+          </button>
         </div>
       </section>
 
@@ -1129,16 +1132,43 @@ async function browseAcqLocal() {
     if (!picked.path) return;
     const input = $('#acqLocalPath');
     if (input) input.value = picked.path;
+    syncAcqLocalAction();
   } catch (err) {
     toast(err.message, 'error');
   }
 }
 
+function syncAcqLocalAction() {
+  const input = $('#acqLocalPath');
+  const button = $('#acqLocalAddBtn');
+  if (!input || !button) return;
+  const hasPath = !!input.value.trim();
+  button.classList.toggle('has-path', hasPath);
+  button.classList.toggle('is-empty', !hasPath);
+  button.title = hasPath ? '按当前路径直接添加' : '选择文件夹并立即添加';
+}
+
 async function addAcqLocal() {
   const input = $('#acqLocalPath');
   if (!input) return;
-  const ok = await addLocalGamePath(input.value);
-  if (ok) input.value = '';
+  let folderPath = input.value.trim();
+  if (!folderPath) {
+    try {
+      const picked = await api('/api/dialog/folder', { method: 'POST', body: { title: '选择游戏文件夹', initialDir: state.settings.root || '' } });
+      if (!picked.path) return;
+      folderPath = picked.path;
+      input.value = folderPath;
+      syncAcqLocalAction();
+    } catch (err) {
+      toast(err.message, 'error');
+      return;
+    }
+  }
+  const ok = await addLocalGamePath(folderPath);
+  if (ok) {
+    input.value = '';
+    syncAcqLocalAction();
+  }
 }
 
 async function browseAcqTarget() {
@@ -1205,6 +1235,7 @@ function renderView() {
   if (state.tab === 'acquisition') {
     updatePageCount(acqRoots().length);
     view.innerHTML = renderAcquisitionPage();
+    syncAcqLocalAction();
     syncAcqTargetUi();
     return;
   }
@@ -4270,6 +4301,11 @@ function onDocumentInput(event) {
   if (target.id === 'searchInput') {
     state.query = target.value;
     debouncedRenderView();
+    return;
+  }
+
+  if (target.id === 'acqLocalPath') {
+    syncAcqLocalAction();
     return;
   }
 
