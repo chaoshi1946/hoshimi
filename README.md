@@ -202,6 +202,7 @@ tools/THIRD-PARTY-NOTICES.txt  # 第三方声明
 
 ## 迁移与打包
 
+- 开发环境：[docs/development.md](docs/development.md)
 - 分层说明：[docs/architecture.md](docs/architecture.md)
 - 迁移进度：[docs/migration-plan.md](docs/migration-plan.md)
 - 便携打包：[docs/packaging.md](docs/packaging.md)

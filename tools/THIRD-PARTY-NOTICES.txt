@@ -1,0 +1,18 @@
+Hoshimi bundled runtime dependencies
+====================================
+aria2c.exe 1.36.0
+  Project: https://aria2.github.io/
+  License: GNU GPL v2 or later
+  Vendored from the local DownKyi distribution for portable use.
+
+7z.exe / 7z.dll (7-Zip 26.01)
+  Project: https://www.7-zip.org/
+  License: GNU LGPL + unRAR restriction; see 7zip/License.txt.
+
+Node.js runtime (runtime/node.exe)
+  Project: https://nodejs.org/
+  License: MIT.
+
+WebView2 Runtime is supplied by Windows/Microsoft Edge and is not embedded in
+this folder; Windows 10/11 normally provides it. See the project docs for the
+two supported packaging options (system Evergreen runtime or a fixed runtime).
