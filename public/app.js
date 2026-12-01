@@ -900,11 +900,13 @@ function renderAcquisitionPage() {
           </div>
           <div class="acq2-block-actions">
             <button class="btn btn-ghost btn-sm" type="button" data-action="scan">${icon('refresh')}扫描</button>
-            <button class="btn btn-ghost btn-sm" type="button" data-action="acq-add-root">${icon('plus')}添加文件夹</button>
           </div>
         </div>
         <div class="acq2-root-grid">${rootRows}</div>
         <p class="acq2-hint">扫描时只处理一级子文件夹；库目录外的自由选择不会被标记失效。</p>
+        <div class="acq2-root-actions">
+          <button class="btn btn-soft btn-sm acq2-confirm" type="button" data-action="acq-add-root">${icon('plus')}添加文件夹</button>
+        </div>
       </section>
 
       <section class="acq2-block acq2-free">
@@ -918,9 +920,11 @@ function renderAcquisitionPage() {
         <div class="acq2-free-row">
           <input class="input mono" id="acqLocalPath" placeholder="D:\\Game\\某个游戏">
           <button class="btn btn-ghost btn-sm" type="button" data-action="acq-browse-local">${icon('folder')}浏览</button>
-          <button class="btn btn-ghost btn-sm" type="button" data-action="acq-add-local">${icon('plus')}添加本地游戏</button>
         </div>
         <p class="acq2-hint">碰到同签名或疑似同一游戏时，会先询问是否覆盖。</p>
+        <div class="acq2-free-actions">
+          <button class="btn btn-soft btn-sm acq2-confirm" type="button" data-action="acq-add-local">${icon('plus')}添加本地游戏</button>
+        </div>
       </section>
 
       <section class="acq2-download">

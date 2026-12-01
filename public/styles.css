@@ -3217,6 +3217,29 @@ html[data-theme="light"] .acq2-tool, html[data-theme="light"] .acq2-tasks { back
 .acq2-free-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .acq2-free-row .input { flex: 1; min-width: 220px; height: 38px; font-size: 10.5px; }
 .acq2-free-row .btn { height: 34px; }
+.acq2-root-actions, .acq2-free-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
+.acq2-confirm {
+  min-width: 140px;
+  justify-content: center;
+  border-color: rgba(196, 181, 253, 0.32);
+  background: linear-gradient(100deg, rgba(196, 181, 253, 0.2), rgba(103, 232, 249, 0.1));
+  box-shadow: 0 0 0 1px rgba(196, 181, 253, 0.08), 0 8px 24px -18px rgba(196, 181, 253, 0.8);
+  color: var(--text);
+}
+.acq2-confirm:hover {
+  border-color: rgba(196, 181, 253, 0.55);
+  background: linear-gradient(100deg, rgba(196, 181, 253, 0.3), rgba(103, 232, 249, 0.16));
+  box-shadow: 0 0 0 1px rgba(196, 181, 253, 0.12), 0 10px 28px -16px rgba(196, 181, 253, 0.95);
+}
+html[data-theme="light"] .acq2-confirm {
+  border-color: rgba(110, 86, 198, 0.28);
+  background: linear-gradient(100deg, rgba(110, 86, 198, 0.13), rgba(15, 138, 148, 0.06));
+  box-shadow: 0 8px 24px -20px rgba(110, 86, 198, 0.65);
+}
+html[data-theme="light"] .acq2-confirm:hover {
+  border-color: rgba(110, 86, 198, 0.5);
+  background: linear-gradient(100deg, rgba(110, 86, 198, 0.2), rgba(15, 138, 148, 0.1));
+}
 .acq2-download-head {
   grid-column: 1 / -1;
   display: flex; align-items: flex-end; justify-content: space-between; gap: 18px;
