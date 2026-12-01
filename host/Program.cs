@@ -1,0 +1,480 @@
+using System.Diagnostics;
+using System.Drawing;
+using System.Net.Http;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace Hoshimi;
+
+internal static class Program
+{
+    private const string MutexName = @"Local\HoshimiLauncher_9C4E2A";
+    private static Mutex? _mutex;
+
+    [STAThread]
+    private static void Main()
+    {
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        try { Application.SetColorMode(SystemColorMode.Dark); } catch { }
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+
+        _mutex = new Mutex(true, MutexName, out bool createdNew);
+        if (!createdNew)
+        {
+            ActivateExistingWindow();
+            return;
+        }
+
+        try
+        {
+            Application.Run(new LauncherForm());
+        }
+        finally
+        {
+            try { _mutex.ReleaseMutex(); } catch { }
+            _mutex.Dispose();
+        }
+    }
+
+    private static void ActivateExistingWindow()
+    {
+        try
+        {
+            foreach (Process process in Process.GetProcessesByName("Hoshimi"))
+            {
+                if (process.MainWindowHandle != IntPtr.Zero)
+                {
+                    ShowWindow(process.MainWindowHandle, 9); // SW_RESTORE
+                    SetForegroundWindow(process.MainWindowHandle);
+                    break;
+                }
+            }
+        }
+        catch { }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+}
+
+internal sealed class LauncherForm : Form
+{
+    private const string AppTitle = "星见 · Galgame Library";
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMilliseconds(900) };
+
+    private readonly string _appDir;
+    private Process? _server;
+    private bool _ownsServer;
+    private WebView2? _webView;
+    private int _port;
+    private bool _isFullscreen = false;
+    private bool _lightTheme;
+    private Rectangle _windowedBounds = new Rectangle(0, 0, 1500, 900);
+
+    public LauncherForm()
+    {
+        _appDir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
+
+        Rectangle work = (Screen.PrimaryScreen ?? Screen.AllScreens[0]).WorkingArea;
+        int initialWidth = Math.Min(1500, Math.Max(1000, work.Width - 220));
+        int initialHeight = Math.Min(900, Math.Max(640, work.Height - 140));
+        _windowedBounds = new Rectangle(0, 0, initialWidth, initialHeight);
+
+        Text = AppTitle;
+        StartPosition = FormStartPosition.CenterScreen;
+        FormBorderStyle = FormBorderStyle.Sizable;
+        WindowState = FormWindowState.Normal;
+        ClientSize = new Size(initialWidth, initialHeight);
+        MinimumSize = new Size(1000, 640);
+        KeyPreview = true;
+        BackColor = Color.FromArgb(5, 6, 11);
+        ForeColor = Color.FromArgb(238, 240, 248);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        DoubleBuffered = true;
+        try
+        {
+            Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? SystemIcons.Application;
+        }
+        catch
+        {
+            Icon = SystemIcons.Application;
+        }
+
+        Shown += async (_, _) =>
+        {
+            ApplyWindowTheme(false);
+            BeginInvoke(new Action(() => ApplyWindowTheme(_lightTheme)));
+            await StartAsync();
+        };
+    }
+
+    private void SetFullscreen(bool fullscreen)
+    {
+        if (fullscreen)
+        {
+            if (!_isFullscreen && WindowState == FormWindowState.Normal)
+                _windowedBounds = Bounds;
+            FormBorderStyle = FormBorderStyle.None;
+            WindowState = FormWindowState.Normal;
+            Screen screen = Screen.FromControl(this) ?? Screen.PrimaryScreen!;
+            Bounds = screen.Bounds;
+            _isFullscreen = true;
+            Activate();
+        }
+        else
+        {
+            FormBorderStyle = FormBorderStyle.Sizable;
+            WindowState = FormWindowState.Normal;
+            if (_windowedBounds.Width >= 900 && _windowedBounds.Height >= 600)
+            {
+                Bounds = _windowedBounds;
+            }
+            else
+            {
+                ClientSize = new Size(1600, 1000);
+                CenterToScreen();
+            }
+            _isFullscreen = false;
+            Activate();
+        }
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == Keys.F11)
+        {
+            SetFullscreen(!_isFullscreen);
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        ApplyWindowTheme(_lightTheme);
+    }
+
+    private void ApplyWindowTheme(bool light)
+    {
+        _lightTheme = light;
+        Color background = light ? Color.FromArgb(247, 243, 234) : Color.FromArgb(5, 6, 11);
+        Color foreground = light ? Color.FromArgb(43, 36, 51) : Color.FromArgb(238, 240, 248);
+        try
+        {
+            BackColor = background;
+            ForeColor = foreground;
+            if (_webView != null) _webView.DefaultBackgroundColor = background;
+        }
+        catch { }
+        ApplyDwmTheme(light);
+        try { Invalidate(); } catch { }
+    }
+
+    private void ApplyDwmTheme(bool light)
+    {
+        if (!IsHandleCreated) return;
+        try
+        {
+            int dark = light ? 0 : 1;
+            DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int)); // DWMWA_USE_IMMERSIVE_DARK_MODE
+            DwmSetWindowAttribute(Handle, 19, ref dark, sizeof(int)); // DWMWA_USE_IMMERSIVE_DARK_MODE (older builds)
+
+            int caption = light ? 0x00EAF3F7 : 0x00160D0B; // COLORREF
+            DwmSetWindowAttribute(Handle, 35, ref caption, sizeof(int)); // DWMWA_CAPTION_COLOR
+            int text = light ? 0x0033242B : 0x00F8F0EE; // COLORREF
+            DwmSetWindowAttribute(Handle, 36, ref text, sizeof(int)); // DWMWA_TEXT_COLOR
+            int border = light ? 0x00C2D0D8 : 0x00232838; // COLORREF
+            DwmSetWindowAttribute(Handle, 34, ref border, sizeof(int)); // DWMWA_BORDER_COLOR
+
+            SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0,
+                0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020); // NOSIZE|NOMOVE|NOZORDER|NOACTIVATE|FRAMECHANGED
+        }
+        catch { }
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
+
+    private async Task StartAsync()
+    {
+        try
+        {
+            Task<int> serverTask = EnsureServerAsync();
+            await InitWebViewAsync();
+            _port = await serverTask;
+            _webView?.CoreWebView2?.Navigate($"http://127.0.0.1:{_port}/");
+        }
+        catch (Exception ex)
+        {
+            Log(ex.ToString());
+            string message = BuildErrorHtml(ex.Message);
+            if (_webView?.CoreWebView2 != null)
+            {
+                _webView.CoreWebView2.NavigateToString(message);
+                _webView.Visible = true;
+            }
+            else
+            {
+                MessageBox.Show(this, ex.Message + "\n\n日志：data\\logs\\host.log", "星见启动失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Close();
+            }
+        }
+    }
+
+    private async Task InitWebViewAsync()
+    {
+        Directory.CreateDirectory(Path.Combine(_appDir, "data"));
+        Directory.CreateDirectory(Path.Combine(_appDir, "data", "logs"));
+
+        _webView = new WebView2
+        {
+            Dock = DockStyle.Fill,
+            DefaultBackgroundColor = Color.FromArgb(5, 6, 11),
+            Visible = true
+        };
+        Controls.Add(_webView);
+
+        CoreWebView2Environment environment = await CoreWebView2Environment.CreateAsync(
+            null,
+            Path.Combine(_appDir, "data", "webview-profile"),
+            null);
+        await _webView.EnsureCoreWebView2Async(environment);
+
+        CoreWebView2 core = _webView.CoreWebView2;
+        core.Settings.AreDefaultContextMenusEnabled = false;
+        core.Settings.AreDevToolsEnabled = false;
+        core.Settings.IsStatusBarEnabled = false;
+        core.Settings.IsPasswordAutosaveEnabled = false;
+        core.Settings.IsGeneralAutofillEnabled = false;
+        core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+        core.WindowCloseRequested += (_, _) => BeginInvoke(new Action(Close));
+        core.WebMessageReceived += (_, e) =>
+        {
+            try
+            {
+                using JsonDocument doc = JsonDocument.Parse(e.WebMessageAsJson);
+                JsonElement root = doc.RootElement;
+                if (!root.TryGetProperty("type", out JsonElement type) || type.GetString() != "hoshimi-window")
+                    return;
+                string action = root.TryGetProperty("action", out JsonElement act) ? (act.GetString() ?? "") : "";
+                string theme = root.TryGetProperty("theme", out JsonElement themeEl) ? (themeEl.GetString() ?? "") : "";
+                BeginInvoke(new Action(() =>
+                {
+                    if (action == "toggle-fullscreen") SetFullscreen(!_isFullscreen);
+                    else if (action == "close") Close();
+                    else if (action == "minimize") WindowState = FormWindowState.Minimized;
+                    else if (action == "theme") ApplyWindowTheme(theme == "light");
+                }));
+            }
+            catch { }
+        };
+        core.NavigationCompleted += (_, args) =>
+        {
+            if (!args.IsSuccess)
+            {
+                string url = core.Source ?? "";
+                if (url.Contains("127.0.0.1", StringComparison.Ordinal))
+                {
+                    Log($"Navigation failed: {args.WebErrorStatus} {url}");
+                }
+            }
+        };
+
+        core.NavigateToString(LoadingHtml);
+    }
+
+    private async Task<int> EnsureServerAsync()
+    {
+        int existing = await TryGetRunningPortAsync();
+        if (existing > 0)
+        {
+            _ownsServer = false;
+            return existing;
+        }
+
+        string? node = FindNode();
+        if (node == null)
+        {
+            throw new FileNotFoundException("没有找到 Node.js 运行时。请确认 runtime\\node.exe 存在，或系统 PATH 中有 node.exe。");
+        }
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = node,
+            Arguments = $"\"{Path.Combine(_appDir, "server.js")}\" --no-open --no-reuse",
+            WorkingDirectory = _appDir,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden
+        };
+        _server = Process.Start(psi) ?? throw new InvalidOperationException("无法启动本地服务进程。");
+        _ownsServer = true;
+
+        for (int i = 0; i < 80; i++)
+        {
+            await Task.Delay(350);
+            if (_server.HasExited)
+            {
+                throw new InvalidOperationException($"本地服务提前退出（exit code {_server.ExitCode}）。请查看 data\\logs\\app.log。");
+            }
+            int port = await TryGetRunningPortAsync();
+            if (port > 0) return port;
+        }
+
+        throw new TimeoutException("本地服务启动超时。请查看 data\\logs\\app.log。");
+    }
+
+    private async Task<int> TryGetRunningPortAsync()
+    {
+        try
+        {
+            string runtimeFile = Path.Combine(_appDir, "data", "runtime.json");
+            if (!File.Exists(runtimeFile)) return 0;
+            string json = await File.ReadAllTextAsync(runtimeFile, Encoding.UTF8);
+            using JsonDocument document = JsonDocument.Parse(json);
+            if (!document.RootElement.TryGetProperty("port", out JsonElement portElement)) return 0;
+            if (!portElement.TryGetInt32(out int port) || port <= 0) return 0;
+
+            string ping = await Http.GetStringAsync($"http://127.0.0.1:{port}/api/ping");
+            using JsonDocument pingDoc = JsonDocument.Parse(ping);
+            if (pingDoc.RootElement.TryGetProperty("app", out JsonElement app) &&
+                string.Equals(app.GetString(), "星见", StringComparison.Ordinal))
+            {
+                return port;
+            }
+        }
+        catch { }
+        return 0;
+    }
+
+    private string? FindNode()
+    {
+        string bundled = Path.Combine(_appDir, "runtime", "node.exe");
+        if (File.Exists(bundled)) return bundled;
+        string local = Path.Combine(_appDir, "node.exe");
+        if (File.Exists(local)) return local;
+
+        string? path = Environment.GetEnvironmentVariable("PATH");
+        if (!string.IsNullOrWhiteSpace(path))
+        {
+            foreach (string raw in path.Split(';'))
+            {
+                try
+                {
+                    string dir = raw.Trim().Trim('"');
+                    if (dir.Length == 0) continue;
+                    string candidate = Path.Combine(dir, "node.exe");
+                    if (File.Exists(candidate)) return candidate;
+                }
+                catch { }
+            }
+        }
+        return null;
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        try
+        {
+            if (_webView != null)
+            {
+                _webView.Dispose();
+                _webView = null;
+            }
+        }
+        catch { }
+
+        if (_ownsServer && _server != null)
+        {
+            try
+            {
+                if (!_server.HasExited) _server.Kill(entireProcessTree: true);
+            }
+            catch
+            {
+                try { _server.Kill(); } catch { }
+            }
+            try
+            {
+                string runtime = Path.Combine(_appDir, "data", "runtime.json");
+                if (File.Exists(runtime)) File.Delete(runtime);
+            }
+            catch { }
+        }
+
+        base.OnFormClosing(e);
+    }
+
+    private void Log(string message)
+    {
+        try
+        {
+            string dir = Path.Combine(_appDir, "data", "logs");
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, "host.log"), $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}", Encoding.UTF8);
+        }
+        catch { }
+    }
+
+    private const string LoadingHtml = """
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { height: 100%; margin: 0; background: #05060b; overflow: hidden; }
+  body { display: grid; place-items: center; font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif; color: #eef0f8; }
+  .wrap { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  .mark { width: 72px; height: 72px; display: grid; place-items: center; border-radius: 24px; background: rgba(196,181,253,.07); border: 1px solid rgba(196,181,253,.2); box-shadow: 0 0 60px -12px rgba(196,181,253,.65); }
+  svg { width: 48px; height: 48px; filter: drop-shadow(0 0 18px rgba(196,181,253,.55)); animation: breathe 2.6s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: scale(1.06); } }
+  .name { font-family: Bahnschrift, "Segoe UI", sans-serif; font-size: 24px; letter-spacing: .34em; padding-left: .34em; }
+  .sub { color: #737a93; font-size: 10px; letter-spacing: .22em; }
+  .bar { width: 160px; height: 2px; background: rgba(255,255,255,.08); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+  .bar i { display: block; width: 38%; height: 100%; border-radius: inherit; background: linear-gradient(110deg,#c4b5fd,#f0abfc,#67e8f9); animation: slide 1.4s ease-in-out infinite; }
+  @keyframes slide { 0% { transform: translateX(-120%); } 100% { transform: translateX(330%); } }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="mark">
+      <svg viewBox="0 0 48 48"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4b5fd"/><stop offset=".5" stop-color="#f0abfc"/><stop offset="1" stop-color="#67e8f9"/></linearGradient></defs><path d="M24 4c1.8 11.2 8.8 18.2 20 20-11.2 1.8-18.2 8.8-20 20-1.8-11.2-8.8-18.2-20-20C15.2 22.2 22.2 15.2 24 4Z" fill="url(#g)"/><circle cx="36.5" cy="11.5" r="2.2" fill="#f0abfc" opacity=".9"/></svg>
+    </div>
+    <div class="name">星见</div>
+    <div class="sub">HOSHIMI · GALGAME LIBRARY</div>
+    <div class="bar"><i></i></div>
+  </div>
+</body>
+</html>
+""";
+
+    private static string BuildErrorHtml(string message)
+    {
+        string safe = System.Net.WebUtility.HtmlEncode(message);
+        return $$"""
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><style>
+html,body{height:100%;margin:0;background:#05060b;overflow:hidden;font-family:"Microsoft YaHei UI","Segoe UI",sans-serif;color:#eef0f8}
+body{display:grid;place-items:center}
+.box{max-width:600px;padding:36px 40px;border:1px solid rgba(251,113,133,.25);border-radius:22px;background:rgba(255,255,255,.03);text-align:center}
+h1{margin:0 0 10px;font-size:20px;color:#fda4af}p{margin:0;color:#a3a9bf;font-size:13px;line-height:1.8;white-space:pre-wrap}
+small{display:block;margin-top:16px;color:#737a93;font-size:10px}
+</style></head>
+<body><div class="box"><h1>星见启动失败</h1><p>{{safe}}</p><small>请查看 data\logs\app.log 与 data\logs\host.log</small></div></body>
+</html>
+""";
+    }
+}

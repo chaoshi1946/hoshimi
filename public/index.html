@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>星见 · Galgame Library</title>
+  <script>try{var t=localStorage.getItem('hoshimi-theme');var q=new URLSearchParams(location.search).get('theme');if(q==='light'||q==='dark')t=q;document.documentElement.dataset.theme=t==='light'?'light':'dark';}catch(e){document.documentElement.dataset.theme='dark';}</script>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <svg class="svg-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3Z"/></symbol>
+    <symbol id="i-star-fill" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.2 4.2"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.2 5.8"/><path d="M20 5v6h-6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.9 19.36a1.7 1.7 0 0 0-1.87.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.54 15 1.7 1.7 0 0 0 3 14H3v-4h.08A1.7 1.7 0 0 0 4.64 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.54 1.7 1.7 0 0 0 10 3V3h4v.08A1.7 1.7 0 0 0 15.1 4.64a1.7 1.7 0 0 0 1.87-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.46 9c.25.61.84 1 1.5 1H21v4h-.08A1.7 1.7 0 0 0 19.4 15Z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.5h7.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-10Z"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m13.5 6.5 3 3"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/><path d="M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5L12 3Z"/><path d="m19 14 .8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8L19 14Z"/><path d="m5 14 .6 1.6L7.2 16l-1.6.6L5 18l-.6-1.4L2.8 16l1.6-.4L5 14Z"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 3.5 19h17L12 4Z"/><path d="M12 9.5v4M12 16.5v.2"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.3" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.5"/><path d="m4.5 17 4.6-4.5 3.4 3.2 2.6-2.4 4.4 4"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20h7M12 16.5V20"/></symbol>
+    <symbol id="i-gamepad" viewBox="0 0 24 24"><path d="M7.5 8h9a4.5 4.5 0 0 1 4.4 5.4l-.7 3.4a2 2 0 0 1-3.3 1.1L14.6 16H9.4l-2.3 1.9a2 2 0 0 1-3.3-1.1l-.7-3.4A4.5 4.5 0 0 1 7.5 8Z"/><path d="M8 11v2M7 12h2M15.5 11.5h.1M17.5 13h.1"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8v.2"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4.5M7.5 9 12 4.5 16.5 9"/><path d="M5 15v3.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V15"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4.5V16M7.5 11.5 12 16l4.5-4.5"/><path d="M5 15v3.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V15"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2.2 5.8"/><path d="M4 5v6h6"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4"/><path d="m11 11 8 8M16 16l2-2M19 19l2-2"/></symbol>
+    <symbol id="i-brain" viewBox="0 0 24 24"><path d="M9.5 5.5A3 3 0 0 0 4 7.2a3 3 0 0 0 .6 5.1A3 3 0 0 0 6.8 18a3 3 0 0 0 4.7-.4V5.8a2 2 0 0 0-2-1.3Z"/><path d="M14.5 5.5A3 3 0 0 1 20 7.2a3 3 0 0 1-.6 5.1A3 3 0 0 1 17.2 18a3 3 0 0 1-4.7-.4V5.8a2 2 0 0 1 2-1.3Z"/><path d="M8 10h1.5M15 10h1"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 7v6l-4 2v-8L4 5Z"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M8 3.5v4M16 3.5v4M4 10h16"/></symbol>
+    <symbol id="i-image-plus" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M12 8.5v7M8.5 12h7"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 6.1A10.9 10.9 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3.2 3.8M6.3 6.8A17 17 0 0 0 2.5 12S6 18 12 18c1.3 0 2.5-.3 3.6-.7"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9 4H4v5M15 20h5v-5M4 4l6 6M20 20l-6-6"/></symbol>
+    <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M4 9h5V4M20 15h-5v5M9 9 4 4M15 15l5 5"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15.2A8 8 0 0 1 8.8 4 8.5 8.5 0 1 0 20 15.2Z"/></symbol>
+  </svg>
+
+  <div class="bg" aria-hidden="true">
+    <span class="blob b1"></span>
+    <span class="blob b2"></span>
+    <span class="blob b3"></span>
+    <div class="grid-overlay"></div>
+    <div class="noise"></div>
+  </div>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <defs>
+              <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#c4b5fd"/>
+                <stop offset=".5" stop-color="#f0abfc"/>
+                <stop offset="1" stop-color="#67e8f9"/>
+              </linearGradient>
+            </defs>
+            <path d="M24 4c1.8 11.2 8.8 18.2 20 20-11.2 1.8-18.2 8.8-20 20-1.8-11.2-8.8-18.2-20-20C15.2 22.2 22.2 15.2 24 4Z" fill="url(#brandGrad)"/>
+            <circle cx="36.5" cy="11.5" r="2.2" fill="#f0abfc" opacity=".9"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <strong>星见</strong>
+          <span>HOSHIMI</span>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="游戏库分类">
+        <div class="nav-label">LIBRARY</div>
+        <button class="nav-item active" data-tab="all">
+          <svg class="ic"><use href="#i-grid"/></svg>
+          <span class="nav-text">全部游戏</span>
+          <em id="countAll">0</em>
+        </button>
+        <button class="nav-item" data-tab="recent">
+          <svg class="ic"><use href="#i-clock"/></svg>
+          <span class="nav-text">最近游玩</span>
+          <em id="countRecent">0</em>
+        </button>
+        <button class="nav-item" data-tab="favorites">
+          <svg class="ic"><use href="#i-folder"/></svg>
+          <span class="nav-text">收藏夹</span>
+          <em id="countFav">0</em>
+        </button>
+        <button class="nav-item" data-tab="missing">
+          <svg class="ic"><use href="#i-alert"/></svg>
+          <span class="nav-text">待修复</span>
+          <em id="countMissing">0</em>
+        </button>
+        <button class="nav-item" data-tab="acquisition">
+          <svg class="ic"><use href="#i-plus"/></svg>
+          <span class="nav-text">获取游戏</span>
+          <em id="countAcquire">0</em>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <button class="ai-chip" id="aiChip" data-action="open-settings" title="设置">
+          <svg class="ic"><use href="#i-settings"/></svg>
+          <span class="ai-label" id="aiLabel">设置</span>
+        </button>
+        <div class="version">HOSHIMI v1.0.0 · LOCAL</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="page-head">
+          <span class="eyebrow" id="pageEyebrow">LIBRARY</span>
+          <div class="page-title-row">
+            <h1 id="pageTitle">全部游戏</h1>
+            <span class="page-count" id="pageCount">0</span>
+          </div>
+        </div>
+        <div class="topbar-tools">
+          <label class="search">
+            <svg class="ic"><use href="#i-search"/></svg>
+            <input id="searchInput" type="search" placeholder="搜索游戏、原名、标签…" autocomplete="off" spellcheck="false">
+            <kbd>/</kbd>
+          </label>
+          <button class="tool-btn" id="sortBtn" type="button" data-action="sort-menu" title="排序">
+            <svg class="ic"><use href="#i-filter"/></svg>
+            <span id="sortLabel">最近游玩</span>
+            <svg class="ic chev"><use href="#i-chevron-down"/></svg>
+          </button>
+          <div class="view-switch" role="group" aria-label="视图">
+            <button type="button" data-view="grid" class="active" title="网格视图"><svg class="ic"><use href="#i-grid"/></svg></button>
+            <button type="button" data-view="list" title="列表视图"><svg class="ic"><use href="#i-list"/></svg></button>
+          </div>
+          <button class="tool-btn theme-toggle" type="button" data-action="toggle-theme" title="切换到白天模式" aria-label="切换到白天模式">
+            <svg class="ic theme-sun"><use href="#i-sun"/></svg>
+            <svg class="ic theme-moon"><use href="#i-moon"/></svg>
+          </button>
+          <button class="tool-btn" type="button" data-action="open-add" title="添加游戏">
+            <svg class="ic"><use href="#i-plus"/></svg>
+            <span class="tool-label">添加</span>
+          </button>
+          <button class="scan-btn" id="scanBtn" type="button" data-action="scan">
+            <svg class="ic"><use href="#i-refresh"/></svg>
+            <span id="scanBtnLabel">刷新库</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="view" id="view">
+        <div class="skeleton-grid">
+          <div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div>
+          <div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="drawerRoot"></div>
+  <div id="modalRoot"></div>
+  <div id="menuRoot"></div>
+  <div id="scanRoot"></div>
+  <div id="toastRoot" class="toast-wrap" role="status" aria-live="polite"></div>
+
+  <div class="boot" id="boot">
+    <div class="boot-inner">
+      <div class="boot-mark">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M24 4c1.8 11.2 8.8 18.2 20 20-11.2 1.8-18.2 8.8-20 20-1.8-11.2-8.8-18.2-20-20C15.2 22.2 22.2 15.2 24 4Z" fill="url(#brandGrad)"/>
+        </svg>
+      </div>
+      <div class="boot-name">星见</div>
+      <div class="boot-sub" id="bootSub">正在整理星屑…</div>
+      <div class="boot-line"><i></i></div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
