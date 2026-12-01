@@ -3890,3 +3890,22 @@ body.sidebar-collapsed .nav-label {
   font-size: 0;
   background: var(--line);
 }
+
+/* Collapsed rail: settings is an icon button, not a squeezed full-width row. */
+body.sidebar-collapsed .sidebar-foot .ai-chip {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0;
+  gap: 0;
+  justify-content: center;
+  align-self: center;
+  border-radius: 10px;
+}
+body.sidebar-collapsed .sidebar-foot .ai-chip .ai-label { display: none; }
+body.sidebar-collapsed .sidebar-foot .ai-chip .ic {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  order: 0;
+}
