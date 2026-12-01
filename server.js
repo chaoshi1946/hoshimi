@@ -24,7 +24,7 @@ const crypto = require('crypto');
 const { spawn } = require('child_process');
 
 const APP_NAME = '星见';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '0.1.0';
 const BASE_DIR = __dirname;
 const PUBLIC_DIR = path.join(BASE_DIR, 'public');
 const DATA_DIR = path.resolve(process.env.HOSHIMI_DATA_DIR || path.join(BASE_DIR, 'data'));
