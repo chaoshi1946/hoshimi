@@ -15,7 +15,7 @@ npm test
 npm run dev
 ```
 
-`npm run dev` 等价于：
+`npm run dev` 等价于双击项目根目录的 `dev.cmd`，或：
 
 ```powershell
 node server.js --no-open
