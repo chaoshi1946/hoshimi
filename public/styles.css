@@ -3415,27 +3415,26 @@ html[data-theme="light"] .sidebar-foot .ai-chip:hover {
   border-color: var(--line);
 }
 .sidebar-foot .version { padding-left: 8px; }
-/* Compact sidebar settings action */
+/* Sidebar settings action: full-width row */
+.sidebar-foot { align-items: stretch; }
 .sidebar-foot .ai-chip {
-  width: auto;
-  align-self: flex-start;
-  min-width: 92px;
-  height: 30px;
-  padding: 0 6px;
-  gap: 6px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
+  width: 100%;
+  align-self: stretch;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.025);
   box-shadow: none;
   font-size: 10.5px;
 }
-.sidebar-foot .ai-chip .ic { width: 13px; height: 13px; }
-.sidebar-foot .ai-chip:hover { background: rgba(196, 181, 253, 0.07); }
-html[data-theme="light"] .sidebar-foot .ai-chip:hover { background: rgba(110, 86, 198, 0.07); }html[data-theme="light"] .sidebar-foot .ai-chip {
-  background: transparent;
-  border: 0;
-  color: var(--muted);
-}
+.sidebar-foot .ai-chip .ic { width: 14px; height: 14px; }
+.sidebar-foot .ai-chip .ai-label { flex: 1; text-align: left; }
+.sidebar-foot .ai-chip:hover { background: rgba(196, 181, 253, 0.07); border-color: rgba(196, 181, 253, 0.24); }
+html[data-theme="light"] .sidebar-foot .ai-chip { background: rgba(46, 37, 56, 0.025); border-color: var(--line); }
+html[data-theme="light"] .sidebar-foot .ai-chip:hover { background: rgba(110, 86, 198, 0.07); border-color: rgba(110, 86, 198, 0.24); }
 /* Detail launch: no outer command frame, calmer interaction */
 .gps-vault-command {
   width: auto;
