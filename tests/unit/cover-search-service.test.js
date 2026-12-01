@@ -2,6 +2,9 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { createCoverSearchService } = require('../../src/server/application/cover/cover-search');
 const planner = require('../../src/server/application/cover/search-planner');
 
@@ -64,4 +67,29 @@ test('chooseCoverPages falls back without an API key', async () => {
     Date.now() + 5000,
   );
   assert.deepEqual(picked, pages);
+});
+
+test('cover search uses the current cover file without reference errors', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hoshimi-cover-search-'));
+  const cover = path.join(folder, 'cover.jpg');
+  fs.writeFileSync(cover, 'cover');
+  const game = {
+    name: 'Game',
+    folderName: 'Game',
+    originalTitle: '',
+    coverPath: cover,
+    coverOptions: [],
+  };
+  const svc = service({
+    effectiveTavilyKey: () => 'test-key',
+    tavilySearch: async () => [],
+  });
+  try {
+    assert.equal(await svc.fetchOnlineCover(game, { vndb: [] }), null);
+    const candidates = await svc.collectTavilyCoverCandidates(game, { vndb: [], web: [] });
+    assert.equal(candidates.length, 0);
+    assert.equal(candidates.duplicateCount, 0);
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
 });

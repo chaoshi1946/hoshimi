@@ -1,5 +1,9 @@
 'use strict';
 
+const { AppError } = require('../../shared/errors');
+const { isFile } = require('../../shared/path-utils');
+const { coverHashBuffer, coverHashFile } = require('../../domain/cover/image');
+
 function createCoverSearchService({
   settings,
   effectiveApiKey,

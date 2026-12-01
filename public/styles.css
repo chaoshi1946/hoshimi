@@ -478,7 +478,10 @@ img { display: block; max-width: 100%; }
 
 .view { padding: 16px 56px 72px; max-width: 1780px; margin: 0 auto; }
 .main.page-detail .topbar { display: none; }
-.main.page-detail .view { padding: 0; max-width: none; }
+.main.page-detail .view { padding: 0; max-width: none; height: 100%; }
+@media (max-width: 1080px) {
+  .main.page-detail .view { height: auto; }
+}
 
 /* -------------------------------------------------------- store detail page */
 .gps-store-page, .gps-official-page, .gps-archive-page { position: relative; min-height: 100%; padding-bottom: 70px; }
