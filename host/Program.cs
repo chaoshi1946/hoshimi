@@ -23,6 +23,9 @@ internal static class Program
         try { Application.SetColorMode(SystemColorMode.Dark); } catch { }
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => LogFatal(e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => LogFatal(e.ExceptionObject as Exception);
 
         _mutex = new Mutex(true, MutexName, out bool createdNew);
         if (!createdNew)
@@ -59,6 +62,23 @@ internal static class Program
         catch { }
     }
 
+    private static void LogFatal(Exception? exception)
+    {
+        if (exception == null) return;
+        try
+        {
+            string? processPath = Environment.ProcessPath;
+            string appDir = processPath == null ? AppContext.BaseDirectory : Path.GetDirectoryName(processPath) ?? AppContext.BaseDirectory;
+            string logs = Path.Combine(appDir, "data", "logs");
+            Directory.CreateDirectory(logs);
+            File.AppendAllText(
+                Path.Combine(logs, "host.log"),
+                $"[{DateTimeOffset.Now:O}] {exception}{Environment.NewLine}{Environment.NewLine}",
+                Encoding.UTF8);
+        }
+        catch { }
+    }
+
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
@@ -86,7 +106,6 @@ internal sealed class LauncherForm : Form
     private Button? _minimizeButton;
     private Button? _maximizeButton;
     private Button? _closeButton;
-    private Label? _appNameLabel;
     private ContextMenuStrip? _appMenu;
     private ContextMenuStrip? _editMenu;
 
@@ -121,6 +140,7 @@ internal sealed class LauncherForm : Form
         }
 
         BuildTitleBar();
+        Resize += (_, _) => UpdateWindowChrome();
 
         Shown += async (_, _) =>
         {
@@ -135,7 +155,7 @@ internal sealed class LauncherForm : Form
         Panel bar = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 48,
+            Height = 46,
             BackColor = Color.FromArgb(9, 11, 20),
             Padding = new Padding(4, 0, 4, 0)
         };
@@ -151,11 +171,10 @@ internal sealed class LauncherForm : Form
             WrapContents = false,
             BackColor = Color.Transparent,
             Margin = Padding.Empty,
-            Padding = new Padding(0, 8, 0, 0)
+            Padding = new Padding(0, 7, 0, 0)
         };
 
-        _sidebarButton = MakeTitleButton("☰", 32);
-        _sidebarButton.AccessibleName = "展开 / 收起侧边栏";
+        _sidebarButton = MakeIconButton("\uE8A0", 34, "展开 / 收起侧边栏");
         _sidebarButton.Click += (_, _) => ToggleSidebar();
 
         _appMenuButton = MakeTitleButton("应用", 48);
@@ -168,34 +187,21 @@ internal sealed class LauncherForm : Form
         left.Controls.Add(_sidebarButton);
         left.Controls.Add(_appMenuButton);
         left.Controls.Add(_editMenuButton);
-        Label appName = new Label
-        {
-            Text = "星见",
-            Width = 54,
-            Height = 32,
-            TextAlign = ContentAlignment.MiddleLeft,
-            ForeColor = Color.FromArgb(150, 156, 178),
-            Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular),
-            BackColor = Color.Transparent,
-            Margin = new Padding(12, 0, 0, 0)
-        };
-        _appNameLabel = appName;
-        left.Controls.Add(appName);
         bar.Controls.Add(left);
 
         FlowLayoutPanel right = new FlowLayoutPanel
         {
             Dock = DockStyle.Right,
-            Width = 126,
+            Width = 124,
             FlowDirection = FlowDirection.RightToLeft,
             WrapContents = false,
             BackColor = Color.Transparent,
             Margin = Padding.Empty,
-            Padding = new Padding(0, 8, 0, 0)
+            Padding = new Padding(0, 7, 0, 0)
         };
-        _closeButton = MakeWindowButton("✕", 38);
-        _maximizeButton = MakeWindowButton("□", 36);
-        _minimizeButton = MakeWindowButton("—", 36);
+        _closeButton = MakeWindowButton("\uE8BB", 42, "关闭");
+        _maximizeButton = MakeWindowButton("\uE922", 40, "最大化");
+        _minimizeButton = MakeWindowButton("\uE921", 40, "最小化");
         _closeButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(196, 43, 28);
         _closeButton.FlatAppearance.MouseDownBackColor = Color.FromArgb(150, 30, 20);
         _closeButton.Click += (_, _) => Close();
@@ -215,15 +221,28 @@ internal sealed class LauncherForm : Form
     private void PaintTitleBar(object? sender, PaintEventArgs e)
     {
         if (sender is not Panel bar) return;
-        Color top = _lightTheme ? Color.FromArgb(250, 247, 240) : Color.FromArgb(13, 15, 27);
-        Color bottom = _lightTheme ? Color.FromArgb(242, 236, 226) : Color.FromArgb(7, 9, 17);
-        Color border = _lightTheme ? Color.FromArgb(225, 217, 207) : Color.FromArgb(29, 33, 50);
-        using (LinearGradientBrush brush = new LinearGradientBrush(bar.ClientRectangle, top, bottom, 90F))
+        if (bar.ClientSize.Width <= 0 || bar.ClientSize.Height <= 0) return;
+        try
         {
-            e.Graphics.FillRectangle(brush, bar.ClientRectangle);
+            Color start = _lightTheme ? Color.FromArgb(250, 247, 240) : Color.FromArgb(15, 17, 32);
+            Color end = _lightTheme ? Color.FromArgb(242, 236, 226) : Color.FromArgb(7, 9, 17);
+            Color border = _lightTheme ? Color.FromArgb(225, 217, 207) : Color.FromArgb(29, 33, 50);
+            Color accent = _lightTheme ? Color.FromArgb(226, 219, 238) : Color.FromArgb(44, 49, 73);
+            using (LinearGradientBrush brush = new LinearGradientBrush(bar.ClientRectangle, start, end, 0F))
+            {
+                e.Graphics.FillRectangle(brush, bar.ClientRectangle);
+            }
+            using (Pen accentPen = new Pen(accent, 1F))
+            {
+                e.Graphics.DrawLine(accentPen, 0, 0, bar.Width, 0);
+            }
+            using Pen borderPen = new Pen(border, 1F);
+            e.Graphics.DrawLine(borderPen, 0, bar.Height - 1, bar.Width, bar.Height - 1);
         }
-        using Pen pen = new Pen(border, 1F);
-        e.Graphics.DrawLine(pen, 0, bar.Height - 1, bar.Width, bar.Height - 1);
+        catch
+        {
+            // A transient zero-sized paint must never terminate the window.
+        }
     }
 
     private Button MakeTitleButton(string text, int width)
@@ -251,10 +270,19 @@ internal sealed class LauncherForm : Form
         return button;
     }
 
-    private Button MakeWindowButton(string text, int width)
+    private Button MakeIconButton(string glyph, int width, string accessible)
     {
-        Button button = MakeTitleButton(text, width);
-        button.Font = new Font("Segoe UI", 10.5F, FontStyle.Regular);
+        Button button = MakeTitleButton(glyph, width);
+        button.Font = new Font("Segoe Fluent Icons", 10.5F, FontStyle.Regular, GraphicsUnit.Point);
+        button.AccessibleName = accessible;
+        return button;
+    }
+
+    private Button MakeWindowButton(string glyph, int width, string accessible)
+    {
+        Button button = MakeTitleButton(glyph, width);
+        button.Font = new Font("Segoe Fluent Icons", 9.5F, FontStyle.Regular, GraphicsUnit.Point);
+        button.AccessibleName = accessible;
         button.Margin = new Padding(0);
         return button;
     }
@@ -377,6 +405,15 @@ internal sealed class LauncherForm : Form
             MaximizedBounds = (Screen.FromControl(this) ?? Screen.PrimaryScreen!).WorkingArea;
             WindowState = FormWindowState.Maximized;
         }
+        UpdateWindowChrome();
+    }
+
+    private void UpdateWindowChrome()
+    {
+        if (_maximizeButton == null) return;
+        bool maximized = WindowState == FormWindowState.Maximized;
+        _maximizeButton.Text = maximized ? "\uE923" : "\uE922";
+        _maximizeButton.AccessibleName = maximized ? "还原" : "最大化";
     }
 
     [DllImport("user32.dll")]
@@ -504,12 +541,6 @@ internal sealed class LauncherForm : Form
                 _editMenu.BackColor = background;
                 _editMenu.ForeColor = foreground;
             }
-            if (_appNameLabel != null)
-            {
-                _appNameLabel.ForeColor = light
-                    ? Color.FromArgb(116, 106, 124)
-                    : Color.FromArgb(150, 156, 178);
-            }
             _titleBar?.Invalidate();
         }
         catch { }
@@ -532,6 +563,8 @@ internal sealed class LauncherForm : Form
             DwmSetWindowAttribute(Handle, 36, ref text, sizeof(int)); // DWMWA_TEXT_COLOR
             int border = light ? 0x00C2D0D8 : 0x00232838; // COLORREF
             DwmSetWindowAttribute(Handle, 34, ref border, sizeof(int)); // DWMWA_BORDER_COLOR
+            int corners = 2; // DWMWCP_ROUND
+            DwmSetWindowAttribute(Handle, 33, ref corners, sizeof(int)); // DWMWA_WINDOW_CORNER_PREFERENCE
 
             SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0,
                 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020); // NOSIZE|NOMOVE|NOZORDER|NOACTIVATE|FRAMECHANGED
