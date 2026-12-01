@@ -3249,7 +3249,7 @@ html[data-theme="light"] .row-tags .tag { color: #5f5767; background: rgba(46, 3
 /* Settings dialog */
 .settings-modal {
   width: 1040px;
-  height: 760px;
+  height: 700px;
   max-width: calc(100vw - 48px);
   max-height: calc(100vh - 48px);
   padding: 0;
@@ -3358,7 +3358,6 @@ html[data-theme="light"] .settings-brand p, html[data-theme="light"] .settings-n
 html[data-theme="light"] .settings-block { border-color: rgba(46, 37, 56, 0.11); }
 html[data-theme="light"] .settings-nav-item.active { background: rgba(110, 86, 198, 0.09); }
 /* Settings proportions and summary */
-.settings-modal { height: auto; min-height: min(560px, 88vh); }
 .settings-block-head h4 { font-size: 14px; }
 .settings-block-head p { font-size: 11px; line-height: 1.75; }
 .settings-main-body .field label { font-size: 10px; }
