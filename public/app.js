@@ -3021,7 +3021,7 @@ function renderSettingsModal() {
             <p>所有配置只保存在本机。</p>
           </div>
           <nav class="settings-nav" aria-label="设置分类">${nav}</nav>
-          <div class="settings-side-foot">HOSHIMI v1.0.0 · LOCAL</div>
+          <div class="settings-side-foot">HOSHIMI v1.1.0 · LOCAL</div>
         </aside>
         <section class="settings-main">
           <header class="settings-main-head">

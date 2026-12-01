@@ -2067,7 +2067,10 @@ body.drawer-open, body.modal-open { overflow: hidden; }
 .settings-head .icon-bubble .ic { width: 14px; height: 14px; }
 .settings-head h3 { margin: 0; font-size: 12.5px; font-weight: 650; letter-spacing: 0.02em; }
 .settings-head .hint { margin-left: auto; font-size: 9.5px; color: var(--faint); }
-.settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.settings-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.settings-grid .field, .settings-block .settings-grid .field { margin-top: 0; }
+.settings-grid > * { min-width: 0; }
+.settings-grid .input { min-width: 0; }
 .settings-grid .full { grid-column: 1 / -1; }
 .settings-actions { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .test-status { font-size: 10.5px; color: var(--dim); display: flex; align-items: center; gap: 6px; }
