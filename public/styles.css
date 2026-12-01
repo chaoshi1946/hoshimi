@@ -3870,3 +3870,12 @@ html[data-theme="light"] .download-route-speed small { background: rgba(110, 86,
   .download-route-speed { font-size: 10.5px; }
   .download-route-latency { font-size: 9px; }
 }
+/* Settings is a permanent bottom action, independent of nav height. */
+.sidebar { padding-bottom: 96px; }
+.sidebar-foot { position: absolute; left: 16px; right: 16px; bottom: 16px; margin-top: 0; }
+body.sidebar-collapsed .sidebar { padding-bottom: 78px; }
+body.sidebar-collapsed .sidebar-foot { left: 10px; right: 10px; bottom: 14px; }
+@media (max-width: 1020px) {
+  .sidebar { padding-bottom: 88px; }
+  .sidebar-foot { left: 12px; right: 12px; }
+}
