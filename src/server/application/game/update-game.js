@@ -1,6 +1,7 @@
 'use strict';
 
 const { AppError } = require('../../shared/errors');
+const { normalizeReleaseYear } = require('../../domain/game/model');
 const { resolveRel, isInside, isFile } = require('../../shared/path-utils');
 
 function applyGamePatch(game, body) {
@@ -18,6 +19,19 @@ function applyGamePatch(game, body) {
   }
   if (body.originalTitle !== undefined) {
     game.originalTitle = String(body.originalTitle || '').trim().slice(0, 160);
+  }
+  if (body.releaseYear !== undefined) {
+    const raw = body.releaseYear;
+    if (raw === null || raw === '') {
+      game.releaseYear = null;
+    } else {
+      const year = normalizeReleaseYear(raw);
+      if (year === null) {
+        throw new AppError('发行年份需要是 1900 到 2100 之间的整数', 400, 'INVALID_RELEASE_YEAR');
+      }
+      game.releaseYear = year;
+    }
+    game.userEdited.releaseYear = true;
   }
   if (body.tags !== undefined && Array.isArray(body.tags)) {
     game.tags = body.tags

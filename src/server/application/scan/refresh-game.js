@@ -29,6 +29,13 @@ function refreshExistingGame(
   }
   if (catalogEntry?.accent?.length >= 2) game.accent = catalogEntry.accent;
   if (catalogEntry?.originalTitle) game.originalTitle = catalogEntry.originalTitle;
+  if (
+    !game.userEdited.releaseYear &&
+    catalogEntry?.releaseYear &&
+    !game.releaseYear
+  ) {
+    game.releaseYear = catalogEntry.releaseYear;
+  }
 
   const currentEntryAbsolute = game.entry ? resolveRel(game.folderPath, game.entry) : null;
   if (!game.userEdited.entry && (!currentEntryAbsolute || !isFile(currentEntryAbsolute))) {

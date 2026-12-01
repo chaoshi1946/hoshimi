@@ -15,9 +15,10 @@ function game(overrides = {}) {
     name: 'Game',
     description: '',
     originalTitle: '',
+    releaseYear: null,
     tags: [],
     source: 'auto',
-    userEdited: { name: false, description: false, tags: false },
+    userEdited: { name: false, description: false, tags: false, releaseYear: false },
     ai: null,
     aiError: 'old',
     ...overrides,
@@ -50,6 +51,7 @@ test('applyAiResults respects user edits, low confidence, and sources', () => {
           folder: 'Game',
           name: 'New Name',
           description: 'Description',
+          releaseYear: 2019,
           tags: ['tag', 'tag', 'second'],
           confidence: 0.8,
           matched: true,
@@ -64,6 +66,7 @@ test('applyAiResults respects user edits, low confidence, and sources', () => {
   assert.equal(applied, 1);
   assert.equal(target.name, 'New Name');
   assert.equal(target.description, 'Description');
+  assert.equal(target.releaseYear, 2019);
   assert.deepEqual(target.tags, ['tag', 'second']);
   assert.equal(target.ai.at, 10);
   assert.equal(target.ai.confidence, 0.8);
@@ -71,11 +74,22 @@ test('applyAiResults respects user edits, low confidence, and sources', () => {
 
   const edited = game();
   edited.userEdited.name = true;
+  edited.userEdited.releaseYear = true;
+  edited.releaseYear = 2018;
   applyAiResults(
-    { games: [{ folder: 'Game', name: 'Ignored', confidence: 0.8, matched: true }] },
+    {
+      games: [{
+        folder: 'Game',
+        name: 'Ignored',
+        releaseYear: 2020,
+        confidence: 0.8,
+        matched: true,
+      }],
+    },
     [edited],
   );
   assert.equal(edited.name, 'Game');
+  assert.equal(edited.releaseYear, 2018);
 
   const low = game();
   applyAiResults(
@@ -96,6 +110,7 @@ test('applyVndbFallback uses a high scoring VNDB entry', () => {
           chineseTitle: '中文名',
           alttitle: '日本語名',
           title: 'Romaji',
+          released: '2019-07-26',
         },
       ],
     },
@@ -106,5 +121,6 @@ test('applyVndbFallback uses a high scoring VNDB entry', () => {
   assert.equal(changed, true);
   assert.equal(target.name, '中文名');
   assert.equal(target.originalTitle, '日本語名');
+  assert.equal(target.releaseYear, 2019);
   assert.equal(target.ai.at, 5);
 });

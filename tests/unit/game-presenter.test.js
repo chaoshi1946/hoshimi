@@ -19,6 +19,7 @@ function game(folder) {
     id: 'g_test',
     name: 'Test',
     originalTitle: 'Original',
+    releaseYear: 2019,
     description: 'Description',
     tags: ['tag'],
     accent: ['#111111', '#222222'],
@@ -56,6 +57,7 @@ test('presentGame exposes the API shape and existence flags', () => {
   assert.equal(value.coverUrl.includes('/api/games/g_test/cover'), true);
   assert.equal(value.candidates[0].exists, true);
   assert.equal(value.coverWidth, 100);
+  assert.equal(value.releaseYear, 2019);
   assert.equal(value.aiAt, 5);
   assert.deepEqual(value.aiSources, ['vndb']);
   assert.equal(value.aiConfidence, 0.9);

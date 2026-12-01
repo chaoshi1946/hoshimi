@@ -133,11 +133,6 @@ function formatDate(ts) {
   if (diff < 7 * 86400000) return Math.floor(diff / 86400000) + ' 天前';
   return date.getFullYear() + '.' + pad(date.getMonth() + 1) + '.' + pad(date.getDate());
 }
-function formatCalendarDate(ts) {
-  if (!ts) return '—';
-  const date = new Date(ts);
-  return date.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' });
-}
 function durationText(seconds) {
   const sec = Number(seconds) || 0;
   if (!sec) return '—';
@@ -1236,7 +1231,6 @@ function renderGamePageEditorial(game) {
   const aiSourcesTitle = (game.aiSources || []).join('\n');
   const favIcon = game.favorite ? 'star-fill' : 'star';
   const coverCredit = game.coverCredit || (game.coverUrl ? '本地 / 程序封面' : '程序生成');
-  const added = formatCalendarDate(game.createdAt);
   return `
     <article class="game-page" style="--c1:${esc(c1)};--c2:${esc(c2)}">
       <div class="game-page-nav">
@@ -1253,7 +1247,9 @@ function renderGamePageEditorial(game) {
           <div class="game-page-title">
             <div class="eyebrow">ARCHIVE · ${esc(game.folderName)}</div>
             <h1 title="${esc(game.name)}">${esc(game.name)}</h1>
-            ${game.originalTitle ? `<div class="game-page-original">${esc(game.originalTitle)}</div>` : ''}
+            ${game.originalTitle
+              ? `<div class="game-page-original">${esc(game.originalTitle)}${releaseYearMarkup(game.releaseYear)}</div>`
+              : (game.releaseYear ? `<div class="game-page-original">${releaseYearMarkup(game.releaseYear)}</div>` : '')}
             <div class="game-page-tags">${tags}</div>
             <div class="game-page-meta">
               <span>${icon('clock')}${esc(formatDate(game.lastPlayedAt))}</span>
@@ -1306,7 +1302,6 @@ function renderGamePageEditorial(game) {
             <div class="fact-row"><span>启动次数</span><b>${game.playCount || 0} 次</b></div>
             <div class="fact-row"><span>累计时长</span><b>${durationShort(game.playSeconds)}</b></div>
             <div class="fact-row"><span>最近启动</span><b>${esc(formatDate(game.lastPlayedAt))}</b></div>
-            <div class="fact-row"><span>加入日期</span><b>${esc(added)}</b></div>
           </div>
 
           <div class="game-fact-card">
@@ -1360,14 +1355,13 @@ function gamePageCommon(game) {
   const aiSourcesTitle = (game.aiSources || []).join('\n');
   const favIcon = game.favorite ? 'star-fill' : 'star';
   const coverCredit = game.coverCredit || (game.coverUrl ? '本地 / 程序封面' : '程序生成');
-  const added = formatCalendarDate(game.createdAt);
   const hasKey = !!(state.settings.deepseek && state.settings.deepseek.hasKey);
   const tags = renderTags(game.tags, 12) || '<span class="section-hint">还没有标签</span>';
   const art = game.coverUrl
     ? `<img src="${esc(game.coverUrl)}" alt="${esc(game.name)}" draggable="false">`
     : '';
   const bg = game.coverUrl ? `url('${esc(game.coverUrl)}')` : 'none';
-  return { c1, c2, portrait, entryName, descriptionSource, confidence, canLaunch, launchLabel, description, aiSourcesTitle, favIcon, coverCredit, added, hasKey, tags, art, bg };
+  return { c1, c2, portrait, entryName, descriptionSource, confidence, canLaunch, launchLabel, description, aiSourcesTitle, favIcon, coverCredit, hasKey, tags, art, bg };
 }
 
 function renderGamePageStore(game) {
@@ -1387,7 +1381,9 @@ function renderGamePageStore(game) {
         <div class="gps-store-hero-inner">
           <div class="gps-store-eyebrow">STORE PAGE · ${esc(game.folderName)}</div>
           <h1 title="${esc(game.name)}">${esc(game.name)}</h1>
-          ${game.originalTitle ? `<div class="gps-store-original">${esc(game.originalTitle)}</div>` : ''}
+          ${game.originalTitle
+            ? `<div class="gps-store-original">${esc(game.originalTitle)}${releaseYearMarkup(game.releaseYear)}</div>`
+            : (game.releaseYear ? `<div class="gps-store-original">${releaseYearMarkup(game.releaseYear)}</div>` : '')}
           <div class="gps-store-tags">${c.tags}</div>
           <div class="gps-store-meta">
             <span>${icon('clock')}${esc(formatDate(game.lastPlayedAt))}</span>
@@ -1443,7 +1439,6 @@ function renderGamePageStore(game) {
               <div><span>收藏</span><b>${game.favorite ? '已收藏' : '未收藏'}</b></div>
               <div><span>封面来源</span><b>${esc(c.coverCredit)}</b></div>
               <div><span>AI 置信度</span><b>${esc(c.confidence)}</b></div>
-              <div><span>加入日期</span><b>${esc(c.added)}</b></div>
             </div>
             <button class="btn btn-ghost btn-sm gps-store-buy-edit" type="button" data-action="edit-drawer" data-id="${game.id}">${icon('edit')}编辑资料</button>
           </div>
@@ -1478,6 +1473,9 @@ function renderGamePageOfficial(game) {
         <div class="gps-official-hero-inner">
           <div class="gps-official-eyebrow">OFFICIAL SITE · ${esc(game.folderName)}</div>
           <h1 title="${esc(game.name)}">${esc(game.name)}</h1>
+          ${game.originalTitle
+            ? `<div class="gps-official-original">${esc(game.originalTitle)}${releaseYearMarkup(game.releaseYear)}</div>`
+            : (game.releaseYear ? `<div class="gps-official-original">${releaseYearMarkup(game.releaseYear)}</div>` : '')}
           ${tagline ? `<p class="gps-official-tagline">${esc(tagline)}</p>` : ''}
           <div class="gps-official-tags">${c.tags}</div>
           <div class="gps-official-actions">
@@ -1508,7 +1506,6 @@ function renderGamePageOfficial(game) {
           <div class="gps-official-detail"><span>目录</span><b title="${esc(game.folderPath)}">${esc(game.folderPath)}</b></div>
           <div class="gps-official-detail"><span>封面来源</span><b>${esc(c.coverCredit)}</b></div>
           <div class="gps-official-detail"><span>AI 来源</span><b title="${esc(c.aiSourcesTitle)}">${esc(c.descriptionSource)}</b></div>
-          <div class="gps-official-detail"><span>加入日期</span><b>${esc(c.added)}</b></div>
           <div class="gps-official-detail"><span>收藏</span><b>${game.favorite ? '已收藏' : '未收藏'}</b></div>
         </div>
         <div class="gps-official-final-actions">
@@ -1536,7 +1533,9 @@ function renderGamePageArchive(game) {
         <div class="gps-vault-content">
           <div class="gps-vault-title">
             <h1 title="${esc(game.name)}">${esc(game.name)}</h1>
-            ${game.originalTitle ? `<div class="gps-vault-original">${esc(game.originalTitle)}</div>` : ''}
+            ${game.originalTitle
+              ? `<div class="gps-vault-original">${esc(game.originalTitle)}${releaseYearMarkup(game.releaseYear)}</div>`
+              : (game.releaseYear ? `<div class="gps-vault-original">${releaseYearMarkup(game.releaseYear)}</div>` : '')}
             <div class="gps-vault-tags">${c.tags}</div>
           </div>
           <div class="gps-vault-command">
@@ -1573,7 +1572,6 @@ function renderGamePageArchive(game) {
             <div><span>封面来源</span><b>${esc(c.coverCredit)}</b></div>
             <div><span>AI 来源</span><b title="${esc(c.aiSourcesTitle)}">${esc(c.descriptionSource)}</b></div>
             <div><span>AI 置信度</span><b>${esc(c.confidence)}</b></div>
-            <div><span>加入日期</span><b>${esc(c.added)}</b></div>
             <div><span>收藏</span><b>${game.favorite ? '已收藏' : '未收藏'}</b></div>
           </div>
           <div class="gps-vault-side-actions">
@@ -1763,6 +1761,10 @@ function statusBadges(game, includeAi = false) {
   return out;
 }
 
+function releaseYearMarkup(year) {
+  return year ? `<span class="release-year"><b>${esc(String(year))}</b></span>` : '';
+}
+
 function renderTags(tags, max = 3) {
   const list = (tags || []).filter(Boolean);
   if (!list.length) return '';
@@ -1892,6 +1894,7 @@ function makeDraft(game) {
   return {
     name: game.name || '',
     originalTitle: game.originalTitle || '',
+    releaseYear: game.releaseYear ? String(game.releaseYear) : '',
     description: game.description || '',
     tagsText: (game.tags || []).join(' / '),
     entry: game.entry || '',
@@ -2135,12 +2138,16 @@ function renderDataDrawer() {
           <div class="drawer-eyebrow">ARCHIVE <b>#${serialOf(game)}</b> · ${esc(game.folderName)}</div>
           <input class="drawer-title-input" data-field="name" value="${esc(draft.name)}" maxlength="120" placeholder="游戏名称">
           <input class="drawer-sub-input" data-field="originalTitle" value="${esc(draft.originalTitle)}" maxlength="160" placeholder="原名 / 副标题">
+          <div class="field">
+            <label>发行年份</label>
+            <input class="input" type="number" data-field="releaseYear" value="${esc(draft.releaseYear)}" min="1900" max="2100" placeholder="例如 2019">
+          </div>
 
           <div class="section">
             <div class="section-head">
               <div class="section-title">${icon('edit')}简介</div>
               <span class="section-hint" title="${esc(aiSourcesTitle)}">${esc(descriptionSource)}</span>
-              <button class="btn btn-soft btn-sm drawer-ai-inline" type="button" data-action="enrich" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="AI 补全会覆盖名称 / 简介 / 标签">${icon(aiBusy ? 'refresh' : 'sparkles', aiBusy ? 'spin' : '')}${aiBusy ? '补全中…' : 'AI 补全资料'}</button>
+              <button class="btn btn-soft btn-sm drawer-ai-inline" type="button" data-action="enrich" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="AI 补全会覆盖名称 / 原名 / 发行年份 / 简介 / 标签">${icon(aiBusy ? 'refresh' : 'sparkles', aiBusy ? 'spin' : '')}${aiBusy ? '补全中…' : 'AI 补全资料'}</button>
             </div>
             <div class="field">
               <textarea class="textarea" data-field="description" maxlength="2000" placeholder="写一句简介，或让 DeepSeek 根据文件夹内容补全…">${esc(draft.description)}</textarea>
@@ -2338,6 +2345,11 @@ async function saveDrawer({ silent = false } = {}) {
     toast('名称不能为空', 'warn');
     return false;
   }
+  const releaseYear = String(draft.releaseYear || '').trim();
+  if (releaseYear && !/^\d{4}$/.test(releaseYear)) {
+    toast('发行年份需要是四位数字', 'warn');
+    return false;
+  }
   const scrollTop = $('#drawerRoot .drawer-body')?.scrollTop || 0;
   state.busy.save = true;
   const saveButton = $('#saveDrawerBtn');
@@ -2351,6 +2363,7 @@ async function saveDrawer({ silent = false } = {}) {
       body: {
         name: draft.name.trim(),
         originalTitle: draft.originalTitle.trim(),
+        releaseYear: releaseYear ? Number(releaseYear) : null,
         description: draft.description.trim(),
         tags: parseTags(draft.tagsText),
         entry: draft.entry || null,

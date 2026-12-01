@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { normalizeGame } = require('../../src/server/domain/game/model');
+const { normalizeGame, normalizeReleaseYear } = require('../../src/server/domain/game/model');
 const {
   coverHashBuffer,
   imageDimensions,
@@ -28,7 +28,9 @@ test('normalizeGame fills legacy defaults', () => {
     description: false,
     tags: false,
     entry: false,
+    releaseYear: false,
   });
+  assert.equal(game.releaseYear, null);
   assert.equal(game.coverPath, null);
   assert.equal(game.accent.length, 2);
 });
@@ -47,6 +49,16 @@ test('normalizeGame preserves custom flags and limits tags', () => {
   assert.equal(game.userEdited.name, true);
   assert.equal(game.userEdited.entry, true);
   assert.equal(game.userEdited.description, false);
+});
+
+test('normalizeReleaseYear accepts four-digit years and rejects invalid values', () => {
+  assert.equal(normalizeReleaseYear(2019), 2019);
+  assert.equal(normalizeReleaseYear('2020'), 2020);
+  assert.equal(normalizeReleaseYear(''), null);
+  assert.equal(normalizeReleaseYear(null), null);
+  assert.equal(normalizeReleaseYear('20x0'), null);
+  assert.equal(normalizeReleaseYear(1899), null);
+  assert.equal(normalizeReleaseYear(2101), null);
 });
 
 test('imageDimensions reads PNG size and hashes stable buffers', () => {

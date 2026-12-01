@@ -8,6 +8,13 @@ const { isInside, isFile } = require('../../shared/path-utils');
 const { cleanFolderName, paletteFor } = require('./identity');
 const { coverHashBuffer, coverHashFile, imageDimensions } = require('../cover/image');
 
+function normalizeReleaseYear(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const year = Number(value);
+  if (!Number.isInteger(year) || year < 1900 || year > 2100) return null;
+  return year;
+}
+
 function normalizeGame(game) {
   let coverPath = game.coverPath || null;
   let coverSource = game.coverSource || null;
@@ -104,6 +111,7 @@ function normalizeGame(game) {
     folderName: game.folderName || path.basename(game.folderPath),
     name: game.name || cleanFolderName(game.folderName || path.basename(game.folderPath)),
     originalTitle: game.originalTitle || '',
+    releaseYear: normalizeReleaseYear(game.releaseYear),
     description: game.description || '',
     tags: Array.isArray(game.tags)
       ? game.tags.filter((tag) => typeof tag === 'string').slice(0, 12)
@@ -127,6 +135,7 @@ function normalizeGame(game) {
       description: !!game.userEdited?.description,
       tags: !!game.userEdited?.tags,
       entry: !!game.userEdited?.entry,
+      releaseYear: !!game.userEdited?.releaseYear,
     },
     knownApp: !!game.knownApp,
     knownName: game.knownName || '',
@@ -146,4 +155,4 @@ function normalizeGame(game) {
   };
 }
 
-module.exports = { normalizeGame };
+module.exports = { normalizeGame, normalizeReleaseYear };

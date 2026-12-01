@@ -19,10 +19,11 @@ function game(folder) {
     folderPath: folder,
     name: 'Old',
     originalTitle: '',
+    releaseYear: null,
     description: '',
     tags: [],
     entry: null,
-    userEdited: { name: false, description: false, tags: false, entry: false },
+    userEdited: { name: false, description: false, tags: false, entry: false, releaseYear: false },
     favorite: false,
     args: '',
     runAsAdmin: false,
@@ -37,16 +38,33 @@ test('patch applies editable fields and editor flags', () => {
     name: '  New Name  ',
     description: ' Desc ',
     originalTitle: ' Original ',
+    releaseYear: '2019',
     tags: [' one ', '', 2, ' two '],
   });
   assert.equal(value.name, 'New Name');
   assert.equal(value.description, 'Desc');
   assert.equal(value.originalTitle, 'Original');
+  assert.equal(value.releaseYear, 2019);
   assert.deepEqual(value.tags, ['one', 'two']);
   assert.equal(value.userEdited.name, true);
   assert.equal(value.userEdited.description, true);
   assert.equal(value.userEdited.tags, true);
+  assert.equal(value.userEdited.releaseYear, true);
   assert.equal(result.favoriteChanged, false);
+  fs.rmSync(folder, { recursive: true, force: true });
+});
+
+test('patch validates and clears release year', () => {
+  const folder = fixture();
+  const value = game(folder);
+  applyGamePatch(value, { releaseYear: '2019' });
+  applyGamePatch(value, { releaseYear: '' });
+  assert.equal(value.releaseYear, null);
+  assert.equal(value.userEdited.releaseYear, true);
+  assert.throws(
+    () => applyGamePatch(value, { releaseYear: '20x0' }),
+    (error) => error.code === 'INVALID_RELEASE_YEAR',
+  );
   fs.rmSync(folder, { recursive: true, force: true });
 });
 
