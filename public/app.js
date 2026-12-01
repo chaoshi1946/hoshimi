@@ -11,8 +11,30 @@ const SORTS = {
   recent: '最近游玩',
   name: '名称顺序',
   added: '最近添加',
-  duration: '游玩时长'
+  duration: '游玩时长',
+  yearDesc: '发行年份（新→旧）',
+  yearAsc: '发行年份（旧→新）'
 };
+
+const RECENT_RANGES = {
+  '3d': { label: '3 天', title: '最近三天', days: 3 },
+  '7d': { label: '一周', title: '最近一周', days: 7 },
+  '30d': { label: '一个月', title: '最近一个月（30 天）', days: 30 },
+  '365d': { label: '一年', title: '最近一年', days: 365 }
+};
+const DEFAULT_RECENT_RANGE = '30d';
+
+function currentRecentRange() {
+  return RECENT_RANGES[state.settings?.recentPlayFilter]
+    ? state.settings.recentPlayFilter
+    : DEFAULT_RECENT_RANGE;
+}
+
+function isRecentlyPlayed(game) {
+  if (!game.lastPlayedAt) return false;
+  const days = RECENT_RANGES[currentRecentRange()].days;
+  return game.lastPlayedAt >= Date.now() - days * 86400000;
+}
 
 const TABS = {
   all: { title: '全部游戏', eyebrow: 'LIBRARY' },
@@ -301,6 +323,8 @@ function applyHash() {
   }
   if (hash === 'favorites') {
     setTab('favorites');
+  } else if (hash === 'recent') {
+    setTab('recent');
   } else if (hash === 'acquisition' || hash === 'add') {
     openAcquisitionPage();
   } else if (hash.startsWith('collection/')) {
@@ -396,7 +420,7 @@ function renderChrome() {
   if (mainEl) mainEl.classList.toggle('page-detail', !!state.pageGameId);
   const counts = {
     all: state.games.length,
-    recent: state.games.filter(g => g.lastPlayedAt).length,
+    recent: state.games.filter(g => isRecentlyPlayed(g)).length,
     favorites: state.collections.length,
     missing: state.games.filter(g => !g.folderExists || !g.entryExists).length,
     acquisition: state.downloads.length
@@ -452,7 +476,7 @@ function updatePageCount(count) {
 
 function getFiltered() {
   let list = state.games.slice();
-  if (state.tab === 'recent') list = list.filter(g => !!g.lastPlayedAt);
+  if (state.tab === 'recent') list = list.filter(g => isRecentlyPlayed(g));
   else if (state.tab === 'favorites') {
     if (state.collectionId) {
       const folder = state.collections.find(f => f.id === state.collectionId);
@@ -488,6 +512,22 @@ function getFiltered() {
     case 'duration':
       list.sort((a, b) => (b.playSeconds || 0) - (a.playSeconds || 0));
       break;
+    case 'yearAsc':
+    case 'yearDesc': {
+      const direction = state.sort === 'yearAsc' ? 1 : -1;
+      list.sort((a, b) => {
+        const aYear = Number(a.releaseYear) || 0;
+        const bYear = Number(b.releaseYear) || 0;
+        if (!aYear && !bYear) {
+          return String(a.name).localeCompare(String(b.name), 'zh-Hans-CN');
+        }
+        if (!aYear) return 1;
+        if (!bYear) return -1;
+        return direction * (aYear - bYear)
+          || String(a.name).localeCompare(String(b.name), 'zh-Hans-CN');
+      });
+      break;
+    }
     default:
       list.sort((a, b) => (b.lastPlayedAt || 0) - (a.lastPlayedAt || 0) || (b.createdAt || 0) - (a.createdAt || 0));
   }
@@ -1742,6 +1782,13 @@ function renderShelf(list) {
   const title = state.query.trim()
     ? '搜索结果'
     : (state.tab === 'all' ? '全部作品' : TABS[state.tab].title);
+  const recentFilter = state.tab === 'recent'
+    ? `<div class="recent-filter" role="group" aria-label="最近游玩范围">
+        ${Object.entries(RECENT_RANGES).map(([key, range]) =>
+          `<button type="button" class="recent-filter-btn ${key === currentRecentRange() ? 'active' : ''}" data-action="set-recent-range" data-range="${key}" title="${range.title}">${range.label}</button>`
+        ).join('')}
+      </div>`
+    : '';
   return `
     <div class="shelf-head">
       <div class="shelf-title">
@@ -1749,7 +1796,10 @@ function renderShelf(list) {
         ${countLabel}
         <span class="shelf-line"></span>
       </div>
-      <span class="shelf-hint">${esc(SORTS[state.sort])} · 点击查看详情 · 右键更多</span>
+      <div class="shelf-controls">
+        ${recentFilter}
+        <span class="shelf-hint">${esc(SORTS[state.sort])} · 点击查看详情 · 右键更多</span>
+      </div>
     </div>`;
 }
 
@@ -3926,6 +3976,9 @@ async function handleAction(action, el, event) {
       renderChrome();
       renderView();
       break;
+    case 'set-recent-range':
+      await setRecentRange(el.dataset.range);
+      break;
     case 'open':
       closeMenu();
       openGame(el.dataset.id);
@@ -4421,6 +4474,27 @@ function setView(view) {
   try { localStorage.setItem('hoshimi:view', view); } catch {}
   renderChrome();
   renderView();
+}
+
+async function setRecentRange(range) {
+  if (!RECENT_RANGES[range] || range === currentRecentRange()) return;
+  const previous = currentRecentRange();
+  state.settings = { ...(state.settings || {}), recentPlayFilter: range };
+  renderChrome();
+  renderView();
+  try {
+    const result = await api('/api/settings', {
+      method: 'POST',
+      body: { recentPlayFilter: range }
+    });
+    state.settings = result.settings || state.settings;
+    renderChrome();
+  } catch (err) {
+    state.settings = { ...(state.settings || {}), recentPlayFilter: previous };
+    renderChrome();
+    renderView();
+    toast(err.message, 'error');
+  }
 }
 
 // ---------------------------------------------------------------------------

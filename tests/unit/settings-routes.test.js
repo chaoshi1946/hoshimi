@@ -46,6 +46,7 @@ function baseSettings(root) {
     tavilyApiKey: '',
     detailMode: 'drawer',
     pageStyle: 'editorial',
+    recentPlayFilter: '30d',
   };
 }
 
@@ -77,6 +78,7 @@ test('POST settings validates root and updates editable fields', async () => {
       autoEnrich: false,
       pageStyle: 'archive',
       detailMode: 'full',
+      recentPlayFilter: '7d',
     }),
     res,
     method: 'POST',
@@ -89,6 +91,7 @@ test('POST settings validates root and updates editable fields', async () => {
   assert.equal(settings.autoEnrich, false);
   assert.equal(settings.pageStyle, 'archive');
   assert.equal(settings.detailMode, 'full');
+  assert.equal(settings.recentPlayFilter, '7d');
   assert.equal(ctx.saves(), 1);
   fs.rmSync(folder, { recursive: true, force: true });
 });

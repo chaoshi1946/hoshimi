@@ -9,6 +9,7 @@ const {
   DEFAULT_COVER_PROMPT,
   DEFAULT_COVER_SOURCES,
   normalizeCoverSources,
+  normalizeRecentPlayFilter,
 } = require('../../domain/settings/defaults');
 
 async function handleSettingsRoutes({
@@ -57,6 +58,9 @@ async function handleSettingsRoutes({
       }
     }
     if (body.autoEnrich !== undefined) settings.autoEnrich = !!body.autoEnrich;
+    if (body.recentPlayFilter !== undefined) {
+      settings.recentPlayFilter = normalizeRecentPlayFilter(body.recentPlayFilter);
+    }
     if (body.coverSearchPrompt !== undefined) {
       settings.coverSearchPrompt =
         String(body.coverSearchPrompt || '').trim().slice(0, 500) || DEFAULT_COVER_PROMPT;

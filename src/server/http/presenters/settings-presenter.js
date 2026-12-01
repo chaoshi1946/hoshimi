@@ -4,6 +4,7 @@ const {
   DEFAULT_COVER_PROMPT,
   DEFAULT_SETTINGS,
   normalizeCoverSources,
+  normalizeRecentPlayFilter,
 } = require('../../domain/settings/defaults');
 
 function presentSettings(
@@ -25,6 +26,7 @@ function presentSettings(
     downloadAutoExtract: settings.downloadAutoExtract !== false,
     downloadAutoAdd: settings.downloadAutoAdd !== false,
     autoEnrich: !!settings.autoEnrich,
+    recentPlayFilter: normalizeRecentPlayFilter(settings.recentPlayFilter),
     detailMode: settings.detailMode === 'full' ? 'full' : 'drawer',
     pageStyle: ['editorial', 'store', 'official', 'archive'].includes(settings.pageStyle)
       ? settings.pageStyle

@@ -12,6 +12,13 @@ const DEFAULT_ROOTS = [
 
 const DEFAULT_COVER_PROMPT = '只选择可靠 galgame 资料页或官网：VNDB、Steam、官方站点、萌娘百科、TouchGAL、Moyu、小黑盒、Bangumi、DLsite、Getchu。必须和游戏标题 / 原名 / 开发商匹配；只选标题图 / 包装图 / key visual 页面；拒绝截图、CG、壁纸、二手中古、拍卖、攻略和下载页。';
 
+const RECENT_PLAY_FILTERS = ['3d', '7d', '30d', '365d'];
+const DEFAULT_RECENT_PLAY_FILTER = '30d';
+
+function normalizeRecentPlayFilter(value) {
+  return RECENT_PLAY_FILTERS.includes(value) ? value : DEFAULT_RECENT_PLAY_FILTER;
+}
+
 const DEFAULT_COVER_SOURCES = [
   'vndb.org', 'steamstatic.com', 'steampowered.com', 'steamcontent.com',
   'getchu.com', 'amazon.co.jp', 'media-amazon.com', 'dengekionline.com',
@@ -38,6 +45,7 @@ function createDefaultSettings(defaultRoot) {
     autoEnrich: true,
     detailMode: 'drawer',
     pageStyle: 'editorial',
+    recentPlayFilter: DEFAULT_RECENT_PLAY_FILTER,
     coverSearchPrompt: DEFAULT_COVER_PROMPT,
     coverSources: [...DEFAULT_COVER_SOURCES],
     tavilyApiKey: '',
@@ -70,6 +78,9 @@ module.exports = {
   DEFAULT_ROOTS,
   DEFAULT_COVER_PROMPT,
   DEFAULT_COVER_SOURCES,
+  RECENT_PLAY_FILTERS,
+  DEFAULT_RECENT_PLAY_FILTER,
   createDefaultSettings,
   normalizeCoverSources,
+  normalizeRecentPlayFilter,
 };
