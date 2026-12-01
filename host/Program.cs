@@ -174,7 +174,8 @@ internal sealed class LauncherForm : Form
             Padding = new Padding(0, 7, 0, 0)
         };
 
-        _sidebarButton = MakeIconButton("\uE8A0", 34, "展开 / 收起侧边栏");
+        _sidebarButton = MakeIconButton("", 34, "展开 / 收起侧边栏");
+        _sidebarButton.Paint += DrawPanelIcon;
         _sidebarButton.Click += (_, _) => ToggleSidebar();
 
         _appMenuButton = MakeTitleButton("应用", 48);
@@ -247,7 +248,7 @@ internal sealed class LauncherForm : Form
 
     private Button MakeTitleButton(string text, int width)
     {
-        Button button = new Button
+        RoundedButton button = new RoundedButton
         {
             Text = text,
             Width = width,
@@ -261,11 +262,12 @@ internal sealed class LauncherForm : Form
             },
             BackColor = Color.Transparent,
             ForeColor = Color.FromArgb(210, 214, 228),
-            Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular),
+            Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Regular),
             Cursor = Cursors.Hand,
             TabStop = false,
             UseVisualStyleBackColor = false,
-            Margin = new Padding(2, 0, 2, 0)
+            Margin = new Padding(2, 0, 2, 0),
+            CornerRadius = 8
         };
         return button;
     }
@@ -276,6 +278,26 @@ internal sealed class LauncherForm : Form
         button.Font = new Font("Segoe Fluent Icons", 10.5F, FontStyle.Regular, GraphicsUnit.Point);
         button.AccessibleName = accessible;
         return button;
+    }
+
+    private void DrawPanelIcon(object? sender, PaintEventArgs e)
+    {
+        if (sender is not Button button) return;
+        Rectangle box = new Rectangle(
+            (button.ClientSize.Width - 16) / 2,
+            (button.ClientSize.Height - 14) / 2,
+            16,
+            14);
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using Pen pen = new Pen(button.ForeColor, 1.35F);
+        using GraphicsPath path = new GraphicsPath();
+        path.AddArc(box.Left, box.Top, 4, 4, 180, 90);
+        path.AddArc(box.Right - 4, box.Top, 4, 4, 270, 90);
+        path.AddArc(box.Right - 4, box.Bottom - 4, 4, 4, 0, 90);
+        path.AddArc(box.Left, box.Bottom - 4, 4, 4, 90, 90);
+        path.CloseFigure();
+        e.Graphics.DrawPath(pen, path);
+        e.Graphics.DrawLine(pen, box.Left + 5, box.Top + 1, box.Left + 5, box.Bottom - 1);
     }
 
     private Button MakeWindowButton(string glyph, int width, string accessible)
@@ -800,6 +822,52 @@ internal sealed class LauncherForm : Form
             File.AppendAllText(Path.Combine(dir, "host.log"), $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}", Encoding.UTF8);
         }
         catch { }
+    }
+
+    private sealed class RoundedButton : Button
+    {
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        public int CornerRadius { get; set; } = 8;
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            ApplyRoundedRegion();
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            ApplyRoundedRegion();
+        }
+
+        private void ApplyRoundedRegion()
+        {
+            if (Width <= 0 || Height <= 0) return;
+            try
+            {
+                using GraphicsPath path = BuildRoundedPath(
+                    new RectangleF(0, 0, Width, Height),
+                    Math.Min(CornerRadius, Height / 2F));
+                Region next = new Region(path);
+                Region? previous = Region;
+                Region = next;
+                previous?.Dispose();
+            }
+            catch { }
+        }
+
+        private static GraphicsPath BuildRoundedPath(RectangleF bounds, float radius)
+        {
+            GraphicsPath path = new GraphicsPath();
+            float diameter = Math.Max(1F, radius * 2F);
+            path.AddArc(bounds.Left, bounds.Top, diameter, diameter, 180, 90);
+            path.AddArc(bounds.Right - diameter, bounds.Top, diameter, diameter, 270, 90);
+            path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
+            path.AddArc(bounds.Left, bounds.Bottom - diameter, diameter, diameter, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
     }
 
     private const string LoadingHtml = """

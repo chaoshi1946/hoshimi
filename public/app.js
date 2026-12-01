@@ -359,13 +359,63 @@ function loadPreferences() {
   } catch {}
 }
 
-function applySidebarState() {
-  document.body.classList.toggle('sidebar-collapsed', !!state.sidebarCollapsed);
+let sidebarAnimationTimer = null;
+
+function syncSidebarToggle() {
   const toggle = $('#sidebarToggle');
-  if (toggle) {
-    toggle.title = state.sidebarCollapsed ? '展开侧边栏' : '收起侧边栏';
-    toggle.setAttribute('aria-label', toggle.title);
+  if (!toggle) return;
+  toggle.title = state.sidebarCollapsed ? '展开侧边栏' : '收起侧边栏';
+  toggle.setAttribute('aria-label', toggle.title);
+}
+
+function applySidebarState() {
+  if (sidebarAnimationTimer) return;
+  const body = document.body;
+  const shell = $('.app-shell');
+  if (shell) shell.style.gridTemplateColumns = '';
+  body.classList.remove('sidebar-collapsing', 'sidebar-expanding', 'sidebar-expand-in');
+  body.classList.toggle('sidebar-collapsed', !!state.sidebarCollapsed);
+  syncSidebarToggle();
+}
+
+function setSidebarCollapsed(next) {
+  if (sidebarAnimationTimer) {
+    clearTimeout(sidebarAnimationTimer);
+    sidebarAnimationTimer = null;
   }
+  state.sidebarCollapsed = !!next;
+  try {
+    localStorage.setItem('hoshimi:sidebar-collapsed-v2', state.sidebarCollapsed ? '1' : '0');
+  } catch {}
+  const body = document.body;
+  const shell = $('.app-shell');
+  body.classList.remove('sidebar-collapsing', 'sidebar-expanding', 'sidebar-expand-in');
+
+  if (state.sidebarCollapsed) {
+    body.classList.remove('sidebar-collapsed');
+    body.classList.add('sidebar-collapsing');
+    if (shell) shell.style.gridTemplateColumns = '56px minmax(0, 1fr)';
+    sidebarAnimationTimer = setTimeout(() => {
+      body.classList.remove('sidebar-collapsing');
+      body.classList.add('sidebar-collapsed');
+      if (shell) shell.style.gridTemplateColumns = '';
+      sidebarAnimationTimer = null;
+      syncSidebarToggle();
+    }, 190);
+  } else {
+    body.classList.remove('sidebar-collapsed');
+    if (shell) shell.style.gridTemplateColumns = 'var(--sidebar) minmax(0, 1fr)';
+    body.classList.add('sidebar-expanding');
+    void body.offsetWidth;
+    body.classList.add('sidebar-expand-in');
+    sidebarAnimationTimer = setTimeout(() => {
+      body.classList.remove('sidebar-expanding', 'sidebar-expand-in');
+      if (shell) shell.style.gridTemplateColumns = '';
+      sidebarAnimationTimer = null;
+      syncSidebarToggle();
+    }, 240);
+  }
+  syncSidebarToggle();
 }
 
 function applyState(data, { attachDone = true } = {}) {
@@ -3929,9 +3979,7 @@ function bindEvents() {
       const message = event.data;
       if (!message || message.type !== 'hoshimi-host') return;
       if (message.action === 'toggle-sidebar') {
-        state.sidebarCollapsed = !state.sidebarCollapsed;
-        try { localStorage.setItem('hoshimi:sidebar-collapsed-v2', state.sidebarCollapsed ? '1' : '0'); } catch {}
-        applySidebarState();
+        setSidebarCollapsed(!state.sidebarCollapsed);
       }
     });
   }
@@ -4071,9 +4119,7 @@ async function handleAction(action, el, event) {
       await deleteDownloadTask(el.dataset.id);
       break;
     case 'toggle-sidebar':
-      state.sidebarCollapsed = !state.sidebarCollapsed;
-      try { localStorage.setItem('hoshimi:sidebar-collapsed-v2', state.sidebarCollapsed ? '1' : '0'); } catch {}
-      applySidebarState();
+      setSidebarCollapsed(!state.sidebarCollapsed);
       break;
     case 'open-settings':
       closeMenu();
