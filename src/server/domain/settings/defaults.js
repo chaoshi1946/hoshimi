@@ -20,17 +20,19 @@ function normalizeRecentPlayFilter(value) {
 }
 
 const DEFAULT_COVER_SOURCES = [
-  'vndb.org', 'steamstatic.com', 'steampowered.com', 'steamcontent.com',
-  'getchu.com', 'amazon.co.jp', 'media-amazon.com', 'dengekionline.com',
-  'famitsu.com', 'gamewith.jp', '4gamer.net', 'gamer.ne.jp',
-  'nintendo.com', 'nintendo.co.jp', 'nintendo-europe.com', 'playstation.com',
-  'sega.jp', 'sega.com', 'capcom.co.jp', 'capcom.com', 'konami.com',
-  'bandainamcoent.co.jp', 'bandainamcoent.com', 'marvelous.com', 'marvelous.jp',
-  'prototype.co.jp', 'palettesoft.co.jp', 'key.visualarts.gr.jp', 'type-moon.com',
-  'dlsite.com', 'dmm.com', 'sofmap.com', 'suruga-ya.jp', 'yodobashi.com',
-  'bs-g.co.jp', 'moegirl.org.cn', 'zh.moegirl.org.cn', 'mzh.moegirl.org.cn',
-  'touchgal.ink', 'moyu.moe', 'xiaoheihe.cn', 'www.xiaoheihe.cn',
-  'bangumi.tv', 'bgm.tv', '9-nine-project.com',
+  'vndb.org',
+  'steamstatic.com',
+  'steampowered.com',
+  'steamcontent.com',
+  'getchu.com',
+  'dlsite.com',
+  'dmm.com',
+  'moegirl.org.cn',
+  'bangumi.tv',
+  'bgm.tv',
+  'touchgal.ink',
+  'moyu.moe',
+  'xiaoheihe.cn',
 ];
 
 function createDefaultSettings(defaultRoot) {
