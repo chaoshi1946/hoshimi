@@ -49,16 +49,11 @@ const THEME_KEY = 'hoshimi-theme';
 const COVER_DEFAULT_PROMPT = '只选择可靠 galgame 资料页或官网：VNDB、Steam、官方站点、萌娘百科、TouchGAL、Moyu、小黑盒、Bangumi、DLsite、Getchu。必须和游戏标题 / 原名 / 开发商匹配；只选标题图 / 包装图 / key visual 页面；拒绝截图、CG、壁纸、二手中古、拍卖、攻略和下载页。';
 const COVER_DEFAULT_SOURCES = [
   'vndb.org', 'steamstatic.com', 'steampowered.com', 'steamcontent.com',
-  'getchu.com', 'amazon.co.jp', 'media-amazon.com', 'dengekionline.com',
-  'famitsu.com', 'gamewith.jp', '4gamer.net', 'gamer.ne.jp',
-  'nintendo.com', 'nintendo.co.jp', 'nintendo-europe.com', 'playstation.com',
-  'sega.jp', 'sega.com', 'capcom.co.jp', 'capcom.com', 'konami.com',
-  'bandainamcoent.co.jp', 'bandainamcoent.com', 'marvelous.com', 'marvelous.jp',
-  'prototype.co.jp', 'palettesoft.co.jp', 'key.visualarts.gr.jp', 'type-moon.com',
-  'dlsite.com', 'dmm.com', 'sofmap.com', 'suruga-ya.jp', 'yodobashi.com',
-  'bs-g.co.jp', 'moegirl.org.cn', 'zh.moegirl.org.cn', 'mzh.moegirl.org.cn',
-  'touchgal.ink', 'moyu.moe', 'xiaoheihe.cn', 'www.xiaoheihe.cn',
-  'bangumi.tv', 'bgm.tv', '9-nine-project.com'
+  'getchu.com', 'dlsite.com', 'dmm.com', 'moegirl.org.cn',
+  'bangumi.tv', 'bgm.tv', 'touchgal.ink', 'moyu.moe', 'xiaoheihe.cn',
+  'wikipedia.org', 'wikimedia.org', 'myanimelist.net', 'anilist.co',
+  'igdb.com', 'mobygames.com', 'giantbomb.com', 'metacritic.com',
+  'opencritic.com', 'thegamesdb.net', 'fandom.com'
 ];
 
 const state = {
@@ -79,6 +74,7 @@ const state = {
   query: '',
   sort: 'recent',
   view: 'grid',
+  sidebarCollapsed: false,
   featuredId: null,
   drawerId: null,
   drawerVisible: false,
@@ -359,7 +355,17 @@ function loadPreferences() {
     if (sort && SORTS[sort]) state.sort = sort;
     const view = localStorage.getItem('hoshimi:view');
     if (view === 'grid' || view === 'list') state.view = view;
+    state.sidebarCollapsed = localStorage.getItem('hoshimi:sidebar-collapsed') === '1';
   } catch {}
+}
+
+function applySidebarState() {
+  document.body.classList.toggle('sidebar-collapsed', !!state.sidebarCollapsed);
+  const toggle = $('#sidebarToggle');
+  if (toggle) {
+    toggle.title = state.sidebarCollapsed ? '展开侧边栏' : '收起侧边栏';
+    toggle.setAttribute('aria-label', toggle.title);
+  }
 }
 
 function applyState(data, { attachDone = true } = {}) {
@@ -415,6 +421,7 @@ async function refreshState({ silent = false } = {}) {
 // ---------------------------------------------------------------------------
 
 function renderChrome() {
+  applySidebarState();
   if (!state.settings || !state.settings.root) return;
   const mainEl = $('.main');
   if (mainEl) mainEl.classList.toggle('page-detail', !!state.pageGameId);
@@ -3937,12 +3944,6 @@ function bindEvents() {
     const taskId = list.closest('.download-routes')?.dataset.taskId;
     if (taskId) state.downloadRouteScrolls.set(taskId, list.scrollTop);
   }, true);
-  document.addEventListener('keydown', event => {
-    if (event.key === 'F11') {
-      event.preventDefault();
-      postNative('toggle-fullscreen');
-    }
-  }, true);
   document.addEventListener('pointermove', onPointerMove, { passive: true });
   document.addEventListener('pointerout', onPointerOut, { passive: true });
   document.addEventListener('contextmenu', onContextMenu);
@@ -4057,6 +4058,11 @@ async function handleAction(action, el, event) {
       break;
     case 'acq-delete-task':
       await deleteDownloadTask(el.dataset.id);
+      break;
+    case 'toggle-sidebar':
+      state.sidebarCollapsed = !state.sidebarCollapsed;
+      try { localStorage.setItem('hoshimi:sidebar-collapsed', state.sidebarCollapsed ? '1' : '0'); } catch {}
+      applySidebarState();
       break;
     case 'open-settings':
       closeMenu();

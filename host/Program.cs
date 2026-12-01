@@ -149,11 +149,6 @@ internal sealed class LauncherForm : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        if (keyData == Keys.F11)
-        {
-            SetFullscreen(!_isFullscreen);
-            return true;
-        }
         return base.ProcessCmdKey(ref msg, keyData);
     }
 
