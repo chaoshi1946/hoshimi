@@ -480,7 +480,7 @@ internal sealed class LauncherForm : Form
         if (point.Y <= work.Top + threshold)
         {
             _windowedBounds = Bounds;
-            MaximizedBounds = screen.Bounds;
+            MaximizedBounds = screen.WorkingArea;
             WindowState = FormWindowState.Maximized;
             ApplyWindowChromeState();
             return;
@@ -508,7 +508,7 @@ internal sealed class LauncherForm : Form
         {
             _windowedBounds = Bounds;
             Screen screen = Screen.FromControl(this) ?? Screen.PrimaryScreen!;
-            MaximizedBounds = screen.Bounds;
+            MaximizedBounds = screen.WorkingArea;
             WindowState = FormWindowState.Maximized;
         }
         ApplyWindowChromeState();
