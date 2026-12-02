@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Linq;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -20,7 +21,6 @@ internal static class Program
     private static void Main()
     {
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-        try { Application.SetColorMode(SystemColorMode.Dark); } catch { }
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
@@ -106,8 +106,7 @@ internal sealed class LauncherForm : Form
     private Button? _minimizeButton;
     private Button? _maximizeButton;
     private Button? _closeButton;
-    private ContextMenuStrip? _appMenu;
-    private ContextMenuStrip? _editMenu;
+    private PopupMenuForm? _titleMenu;
 
     public LauncherForm()
     {
@@ -185,10 +184,8 @@ internal sealed class LauncherForm : Form
 
         _appMenuButton = MakeTitleButton("应用", 48);
         _editMenuButton = MakeTitleButton("编辑", 48);
-        _appMenu = BuildAppMenu();
-        _editMenu = BuildEditMenu();
-        _appMenuButton.Click += (_, _) => _appMenu.Show(_appMenuButton, new Point(0, _appMenuButton.Height + 2));
-        _editMenuButton.Click += (_, _) => _editMenu.Show(_editMenuButton, new Point(0, _editMenuButton.Height + 2));
+        _appMenuButton.Click += (_, _) => ShowTitleMenu(_appMenuButton, AppMenuEntries());
+        _editMenuButton.Click += (_, _) => ShowTitleMenu(_editMenuButton, EditMenuEntries());
 
         left.Controls.Add(_sidebarButton);
         left.Controls.Add(_appMenuButton);
@@ -210,6 +207,10 @@ internal sealed class LauncherForm : Form
         _minimizeButton = MakeWindowButton("\uE921", 40, "最小化");
         _closeButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(196, 43, 28);
         _closeButton.FlatAppearance.MouseDownBackColor = Color.FromArgb(150, 30, 20);
+        _closeButton.MouseEnter += (_, _) => _closeButton.ForeColor = Color.White;
+        _closeButton.MouseLeave += (_, _) => _closeButton.ForeColor = _lightTheme
+            ? Color.FromArgb(43, 36, 51)
+            : Color.FromArgb(238, 240, 248);
         _closeButton.Click += (_, _) => Close();
         _maximizeButton.Click += (_, _) => ToggleMaximize();
         _minimizeButton.Click += (_, _) => WindowState = FormWindowState.Minimized;
@@ -314,58 +315,61 @@ internal sealed class LauncherForm : Form
         return button;
     }
 
-    private ContextMenuStrip BuildMenu()
+    private List<MenuEntry> AppMenuEntries()
     {
-        return new ContextMenuStrip
+        return new List<MenuEntry>
         {
-            ShowImageMargin = false,
-            ShowCheckMargin = false,
-            BackColor = Color.FromArgb(20, 23, 38),
-            ForeColor = Color.FromArgb(220, 224, 238),
-            Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular)
+            new MenuEntry("关于 星见", "", () => MessageBox.Show(this,
+                "星见 · Galgame Library\n版本 1.1.0",
+                "关于 星见",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information)),
+            MenuEntry.Separator,
+            new MenuEntry("退出", "", () => Close())
         };
     }
 
-    private ContextMenuStrip BuildAppMenu()
+    private List<MenuEntry> EditMenuEntries()
     {
-        ContextMenuStrip menu = BuildMenu();
-        ToolStripMenuItem about = new ToolStripMenuItem("关于 星见");
-        about.Click += (_, _) => MessageBox.Show(this,
-            "星见 · Galgame Library\n版本 1.1.0",
-            "关于 星见",
-            MessageBoxButtons.OK,
-            MessageBoxIcon.Information);
-        ToolStripMenuItem exit = new ToolStripMenuItem("退出");
-        exit.Click += (_, _) => Close();
-        menu.Items.Add(about);
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(exit);
-        return menu;
-    }
-
-    private ContextMenuStrip BuildEditMenu()
-    {
-        ContextMenuStrip menu = BuildMenu();
-        AddEditItem(menu, "撤销", Keys.Control | Keys.Z, "undo");
-        AddEditItem(menu, "重做", Keys.Control | Keys.Y, "redo");
-        menu.Items.Add(new ToolStripSeparator());
-        AddEditItem(menu, "剪切", Keys.Control | Keys.X, "cut");
-        AddEditItem(menu, "复制", Keys.Control | Keys.C, "copy");
-        AddEditItem(menu, "粘贴", Keys.Control | Keys.V, "paste");
-        AddEditItem(menu, "删除", Keys.Delete, "delete");
-        AddEditItem(menu, "全选", Keys.Control | Keys.A, "selectAll");
-        return menu;
-    }
-
-    private void AddEditItem(ContextMenuStrip menu, string text, Keys shortcut, string command)
-    {
-        ToolStripMenuItem item = new ToolStripMenuItem(text)
+        return new List<MenuEntry>
         {
-            ShortcutKeys = shortcut,
-            ShowShortcutKeys = true
+            new MenuEntry("撤销", "Ctrl+Z", () => RunWebEdit("undo")),
+            new MenuEntry("重做", "Ctrl+Y", () => RunWebEdit("redo")),
+            MenuEntry.Separator,
+            new MenuEntry("剪切", "Ctrl+X", () => RunWebEdit("cut")),
+            new MenuEntry("复制", "Ctrl+C", () => RunWebEdit("copy")),
+            new MenuEntry("粘贴", "Ctrl+V", () => RunWebEdit("paste")),
+            new MenuEntry("删除", "Delete", () => RunWebEdit("delete")),
+            new MenuEntry("全选", "Ctrl+A", () => RunWebEdit("selectAll"))
         };
-        item.Click += (_, _) => RunWebEdit(command);
-        menu.Items.Add(item);
+    }
+
+    private void ShowTitleMenu(Button anchor, List<MenuEntry> entries)
+    {
+        if (_titleMenu != null)
+        {
+            _titleMenu.Close();
+            _titleMenu = null;
+        }
+        PopupMenuForm menu = new PopupMenuForm(entries, _lightTheme);
+        _titleMenu = menu;
+        menu.FormClosed += (_, _) =>
+        {
+            if (ReferenceEquals(_titleMenu, menu)) _titleMenu = null;
+        };
+
+        Point anchorPoint = anchor.PointToScreen(new Point(0, anchor.Height + 4));
+        Screen screen = Screen.FromPoint(anchorPoint);
+        Rectangle area = screen.WorkingArea;
+        int x = Math.Max(area.Left, Math.Min(anchorPoint.X, area.Right - menu.Width));
+        int y = anchorPoint.Y;
+        if (y + menu.Height > area.Bottom)
+            y = anchor.PointToScreen(new Point(0, -menu.Height - 4)).Y;
+        y = Math.Max(area.Top, Math.Min(y, area.Bottom - menu.Height));
+        menu.StartPosition = FormStartPosition.Manual;
+        menu.Location = new Point(x, y);
+        menu.Show(this);
+        menu.Activate();
     }
 
     private async void RunWebEdit(string command)
@@ -567,7 +571,7 @@ internal sealed class LauncherForm : Form
             if (_titleBar != null) _titleBar.BackColor = background;
             foreach (Button? button in new[] { _sidebarButton, _appMenuButton, _editMenuButton, _minimizeButton, _maximizeButton, _closeButton })
             {
-                if (button == null || button == _closeButton) continue;
+                if (button == null) continue;
                 button.ForeColor = foreground;
                 button.FlatAppearance.MouseOverBackColor = light
                     ? Color.FromArgb(232, 226, 240)
@@ -576,19 +580,30 @@ internal sealed class LauncherForm : Form
                     ? Color.FromArgb(220, 212, 232)
                     : Color.FromArgb(43, 48, 69);
             }
-            if (_appMenu != null)
+            if (_closeButton != null)
             {
-                _appMenu.BackColor = background;
-                _appMenu.ForeColor = foreground;
+                _closeButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(196, 43, 28);
+                _closeButton.FlatAppearance.MouseDownBackColor = Color.FromArgb(150, 30, 20);
             }
-            if (_editMenu != null)
+            _sidebarButton?.Invalidate();
+            if (_titleMenu != null)
             {
-                _editMenu.BackColor = background;
-                _editMenu.ForeColor = foreground;
+                _titleMenu.Close();
+                _titleMenu = null;
             }
             _titleBar?.Invalidate();
         }
-        catch { }
+        catch (Exception ex)
+        {
+            try
+            {
+                string logs = Path.Combine(_appDir, "data", "logs");
+                Directory.CreateDirectory(logs);
+                File.AppendAllText(Path.Combine(logs, "host.log"),
+                    $"[{DateTimeOffset.Now:O}] theme: {ex}{Environment.NewLine}", Encoding.UTF8);
+            }
+            catch { }
+        }
         ApplyDwmTheme(light);
         try { Invalidate(); } catch { }
     }
@@ -892,6 +907,174 @@ internal sealed class LauncherForm : Form
             path.AddArc(bounds.Left, bounds.Bottom - diameter, diameter, diameter, 90, 90);
             path.CloseFigure();
             return path;
+        }
+    }
+
+    private sealed class MenuEntry
+    {
+        public string Text { get; }
+        public string Shortcut { get; }
+        public Action? Action { get; }
+        public bool IsSeparator { get; }
+
+        public MenuEntry(string text, string shortcut, Action? action, bool isSeparator = false)
+        {
+            Text = text;
+            Shortcut = shortcut;
+            Action = action;
+            IsSeparator = isSeparator;
+        }
+
+        public static MenuEntry Separator => new MenuEntry("", "", null, true);
+    }
+
+    private sealed class PopupMenuForm : Form
+    {
+        private readonly Color _background;
+        private readonly Color _foreground;
+        private readonly Color _muted;
+        private readonly Color _hover;
+        private readonly Color _border;
+
+        public PopupMenuForm(IReadOnlyList<MenuEntry> entries, bool light)
+        {
+            _background = light ? Color.FromArgb(250, 247, 240) : Color.FromArgb(16, 18, 30);
+            _foreground = light ? Color.FromArgb(43, 36, 51) : Color.FromArgb(232, 236, 246);
+            _muted = light ? Color.FromArgb(116, 106, 124) : Color.FromArgb(143, 150, 170);
+            _hover = light ? Color.FromArgb(232, 226, 240) : Color.FromArgb(33, 37, 54);
+            _border = light ? Color.FromArgb(225, 217, 207) : Color.FromArgb(38, 43, 63);
+
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            StartPosition = FormStartPosition.Manual;
+            TopMost = true;
+            AutoScaleMode = AutoScaleMode.None;
+            KeyPreview = true;
+            Padding = new Padding(1);
+            BackColor = _background;
+            ForeColor = _foreground;
+            Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Regular);
+
+            const int width = 220;
+            const int itemHeight = 32;
+            const int separatorHeight = 9;
+            const int pad = 6;
+            int height = pad * 2 + entries.Sum(entry => entry.IsSeparator ? separatorHeight : itemHeight);
+            ClientSize = new Size(width, height);
+
+            int y = pad;
+            foreach (MenuEntry entry in entries)
+            {
+                if (entry.IsSeparator)
+                {
+                    Panel separator = new Panel
+                    {
+                        Location = new Point(10, y + separatorHeight / 2),
+                        Size = new Size(width - 20, 1),
+                        BackColor = _border
+                    };
+                    Controls.Add(separator);
+                    y += separatorHeight;
+                    continue;
+                }
+
+                Panel row = new Panel
+                {
+                    Location = new Point(pad, y),
+                    Size = new Size(width - pad * 2, itemHeight),
+                    BackColor = Color.Transparent,
+                    Cursor = Cursors.Hand
+                };
+                Label label = new Label
+                {
+                    Text = entry.Text,
+                    Dock = DockStyle.Fill,
+                    Padding = new Padding(10, 0, 64, 0),
+                    TextAlign = ContentAlignment.MiddleLeft,
+                    ForeColor = _foreground,
+                    BackColor = Color.Transparent,
+                    Cursor = Cursors.Hand
+                };
+                Label shortcut = new Label
+                {
+                    Text = entry.Shortcut,
+                    Dock = DockStyle.Right,
+                    Width = 62,
+                    TextAlign = ContentAlignment.MiddleRight,
+                    ForeColor = _muted,
+                    BackColor = Color.Transparent,
+                    Cursor = Cursors.Hand
+                };
+                row.Controls.Add(label);
+                row.Controls.Add(shortcut);
+
+                void Enter(object? _, EventArgs __) => row.BackColor = _hover;
+                void Leave(object? _, EventArgs __)
+                {
+                    if (!row.ClientRectangle.Contains(row.PointToClient(Cursor.Position)))
+                        row.BackColor = Color.Transparent;
+                }
+                row.MouseEnter += Enter;
+                label.MouseEnter += Enter;
+                shortcut.MouseEnter += Enter;
+                row.MouseLeave += Leave;
+                label.MouseLeave += Leave;
+                shortcut.MouseLeave += Leave;
+
+                void Invoke(object? _, EventArgs __)
+                {
+                    Close();
+                    entry.Action?.Invoke();
+                }
+                row.Click += Invoke;
+                label.Click += Invoke;
+                shortcut.Click += Invoke;
+
+                Controls.Add(row);
+                y += itemHeight;
+            }
+
+            KeyDown += (_, e) =>
+            {
+                if (e.KeyCode == Keys.Escape) Close();
+            };
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            using Pen pen = new Pen(_border, 1F);
+            e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            ApplyRoundedRegion();
+            BeginInvoke(new Action(() =>
+            {
+                Deactivate += (_, _) => Close();
+            }));
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            ApplyRoundedRegion();
+        }
+
+        private void ApplyRoundedRegion()
+        {
+            if (Width <= 0 || Height <= 0) return;
+            using GraphicsPath path = new GraphicsPath();
+            float radius = 10F;
+            float diameter = radius * 2F;
+            path.AddArc(0, 0, diameter, diameter, 180, 90);
+            path.AddArc(Width - diameter, 0, diameter, diameter, 270, 90);
+            path.AddArc(Width - diameter, Height - diameter, diameter, diameter, 0, 90);
+            path.AddArc(0, Height - diameter, diameter, diameter, 90, 90);
+            path.CloseFigure();
+            Region = new Region(path);
         }
     }
 
