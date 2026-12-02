@@ -11,6 +11,7 @@ function createGameFromInfo(info, { catalogEntry = null, known = null, now = Dat
     folderName: info.folderName,
     name: catalogEntry?.name || known?.name || cleanFolderName(info.folderName),
     originalTitle: catalogEntry?.originalTitle || known?.originalTitle || '',
+    companies: catalogEntry?.companies || known?.companies || [],
     releaseYear: catalogEntry?.releaseYear || known?.releaseYear || null,
     description: catalogEntry?.description || known?.description || '',
     tags: catalogEntry?.tags || known?.tags || [],

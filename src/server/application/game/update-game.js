@@ -20,6 +20,14 @@ function applyGamePatch(game, body) {
   if (body.originalTitle !== undefined) {
     game.originalTitle = String(body.originalTitle || '').trim().slice(0, 160);
   }
+  if (body.companies !== undefined) {
+    game.companies = (Array.isArray(body.companies) ? body.companies : [])
+      .filter((company) => typeof company === 'string')
+      .map((company) => company.trim().slice(0, 60))
+      .filter(Boolean)
+      .slice(0, 12);
+    game.userEdited.companies = true;
+  }
   if (body.releaseYear !== undefined) {
     const raw = body.releaseYear;
     if (raw === null || raw === '') {

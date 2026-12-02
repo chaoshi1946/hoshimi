@@ -656,6 +656,7 @@ function getFiltered() {
       const hay = [
         g.name,
         g.originalTitle,
+        gameCompanies(g).join(' '),
         g.description,
         g.folderName,
         (g.tags || []).join(' '),
@@ -693,6 +694,10 @@ function getFiltered() {
     }
     default:
       list.sort((a, b) => (b.lastPlayedAt || 0) - (a.lastPlayedAt || 0) || (b.createdAt || 0) - (a.createdAt || 0));
+  }
+  if (state.tab === 'missing') {
+    list.sort((a, b) => repairRank(b) - repairRank(a)
+      || String(a.name).localeCompare(String(b.name), 'zh-Hans-CN'));
   }
   return list;
 }
@@ -1564,7 +1569,7 @@ function renderGamePageEditorial(game) {
             <div class="game-fact-title">${icon('sparkles')}标签与状态</div>
             <div class="game-page-tags game-page-tags-left">${tags}</div>
             <div class="fact-row"><span>收藏</span><b>${game.favorite ? '已收藏' : '未收藏'}</b></div>
-            <div class="fact-row"><span>资料状态</span><b>${!game.folderExists ? '路径失效' : (!game.entryExists ? '未设入口' : (metadataIncomplete(game) ? '待修复 · ' + metadataMissingFields(game).join(' / ') : '正常'))}</b></div>
+            <div class="fact-row"><span>修复</span><b class="game-repair-summary">${esc(repairSummary(game))}</b></div>
           </div>
         </section>
 
@@ -1605,11 +1610,13 @@ function gamePageCommon(game) {
   const coverCredit = game.coverCredit || (game.coverUrl ? '本地 / 程序封面' : '程序生成');
   const hasKey = !!(state.settings.deepseek && state.settings.deepseek.hasKey);
   const tags = renderTags(game.tags, 12) || '<span class="section-hint">还没有标签</span>';
+  const companies = gameCompanies(game);
+  const repair = repairSummary(game);
   const art = game.coverUrl
     ? `<img src="${esc(game.coverUrl)}" alt="${esc(game.name)}" draggable="false">`
     : '';
   const bg = game.coverUrl ? `url('${esc(game.coverUrl)}')` : 'none';
-  return { c1, c2, portrait, entryName, descriptionSource, confidence, canLaunch, launchLabel, description, aiSourcesTitle, favIcon, coverCredit, hasKey, tags, art, bg };
+  return { c1, c2, portrait, entryName, descriptionSource, confidence, canLaunch, launchLabel, description, aiSourcesTitle, favIcon, coverCredit, hasKey, tags, art, bg, companies, repair };
 }
 
 function renderGamePageStore(game) {
@@ -1812,19 +1819,16 @@ function renderGamePageArchive(game) {
           <div class="gps-vault-side-title">游戏资料</div>
           <div class="gps-vault-fields">
             <div><span>原名</span><b title="${esc(game.originalTitle || '')}">${esc(game.originalTitle || '—')}</b></div>
-            <button class="gps-vault-folder-row" type="button" data-action="open-folder" data-id="${game.id}" title="打开游戏目录">
-              <span>文件夹</span>
-              <b title="${esc(game.folderName)}">${esc(game.folderName)}</b>
-              ${icon('folder')}
-            </button>
+            <div><span>会社</span><b title="${esc(c.companies.join(' / '))}">${esc(c.companies.join(' / ') || '—')}</b></div>
             <div><span>封面来源</span><b>${esc(c.coverCredit)}</b></div>
             <div><span>AI 来源</span><b title="${esc(c.aiSourcesTitle)}">${esc(c.descriptionSource)}</b></div>
             <div><span>AI 置信度</span><b>${esc(c.confidence)}</b></div>
-            <div><span>收藏</span><b>${game.favorite ? '已收藏' : '未收藏'}</b></div>
+            <div><span>修复</span><b class="gps-vault-repair ${c.repair === '正常' ? 'ok' : 'warn'}">${esc(c.repair)}</b></div>
           </div>
           <div class="gps-vault-side-actions">
             <button class="btn btn-soft btn-sm" type="button" data-action="edit-drawer" data-id="${game.id}">${icon('edit')}编辑资料</button>
             <button class="btn btn-ghost btn-sm" type="button" data-action="open-cover-editor" data-id="${game.id}">${icon('image')}编辑封面</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-action="open-folder" data-id="${game.id}">${icon('folder')}打开文件夹</button>
             <div class="gps-vault-side-hint">AI 补全在资料面板；封面在独立封面面板</div>
           </div>
         </aside>
@@ -2023,6 +2027,35 @@ function metadataMissingFields(game) {
   return missing;
 }
 
+function gameCompanies(game) {
+  if (Array.isArray(game.companies)) {
+    return game.companies.map(company => String(company || '').trim()).filter(Boolean);
+  }
+  if (typeof game.company === 'string' && game.company.trim()) return [game.company.trim()];
+  return [];
+}
+
+function repairIssues(game) {
+  const issues = [];
+  if (!game.folderExists) issues.push({ level: '无文件', rank: 3, details: [] });
+  if (!game.entryExists) issues.push({ level: '无入口', rank: 2, details: [] });
+  const missing = metadataMissingFields(game);
+  if (missing.length) issues.push({ level: '缺信息', rank: 1, details: missing });
+  return issues;
+}
+
+function repairSummary(game) {
+  const issues = repairIssues(game);
+  if (!issues.length) return '正常';
+  return issues
+    .map(issue => issue.level + (issue.details.length ? '：' + issue.details.join(' / ') : ''))
+    .join(' / ');
+}
+
+function repairRank(game) {
+  return repairIssues(game).reduce((rank, issue) => Math.max(rank, issue.rank), 0);
+}
+
 function metadataIncomplete(game) {
   return metadataMissingFields(game).length > 0;
 }
@@ -2034,9 +2067,9 @@ function needsRepair(game) {
 function statusBadges(game, includeAi = false) {
   const out = [];
   if (game.running) out.push('<span class="badge badge-running"><i class="dot"></i>运行中</span>');
-  if (!game.folderExists) out.push('<span class="badge badge-err"><i class="dot"></i>路径失效</span>');
-  else if (!game.entryExists) out.push('<span class="badge badge-warn"><i class="dot"></i>未设入口</span>');
-  else if (metadataIncomplete(game)) out.push('<span class="badge badge-warn"><i class="dot"></i>待修复</span>');
+  if (!game.folderExists) out.push('<span class="badge badge-err"><i class="dot"></i>无文件</span>');
+  else if (!game.entryExists) out.push('<span class="badge badge-warn"><i class="dot"></i>无入口</span>');
+  else if (metadataIncomplete(game)) out.push('<span class="badge badge-warn"><i class="dot"></i>缺信息</span>');
   return out;
 }
 
@@ -2174,6 +2207,7 @@ function makeDraft(game) {
     name: game.name || '',
     originalTitle: game.originalTitle || '',
     releaseYear: game.releaseYear ? String(game.releaseYear) : '',
+    companiesText: gameCompanies(game).join(' / '),
     description: game.description || '',
     tagsText: (game.tags || []).join(' / '),
     entry: game.entry || '',
@@ -2421,12 +2455,16 @@ function renderDataDrawer() {
             <label>发行年份</label>
             <input class="input" type="number" data-field="releaseYear" value="${esc(draft.releaseYear)}" min="1900" max="2100" placeholder="例如 2019">
           </div>
+          <div class="field">
+            <label>会社</label>
+            <input class="input" data-field="companiesText" value="${esc(draft.companiesText)}" maxlength="500" placeholder="多个会社用 / 或、分隔">
+          </div>
 
           <div class="section">
             <div class="section-head">
               <div class="section-title">${icon('edit')}简介</div>
               <span class="section-hint" title="${esc(aiSourcesTitle)}">${esc(descriptionSource)}</span>
-              <button class="btn btn-soft btn-sm drawer-ai-inline" type="button" data-action="enrich" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="AI 补全会覆盖名称 / 原名 / 发行年份 / 简介 / 标签">${icon(aiBusy ? 'refresh' : 'sparkles', aiBusy ? 'spin' : '')}${aiBusy ? '补全中…' : 'AI 补全资料'}</button>
+              <button class="btn btn-soft btn-sm drawer-ai-inline" type="button" data-action="enrich" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="AI 补全会覆盖名称 / 原名 / 发行年份 / 会社 / 简介 / 标签">${icon(aiBusy ? 'refresh' : 'sparkles', aiBusy ? 'spin' : '')}${aiBusy ? '补全中…' : 'AI 补全资料'}</button>
             </div>
             <div class="field">
               <textarea class="textarea" data-field="description" maxlength="2000" placeholder="写一句简介，或让 DeepSeek 根据文件夹内容补全…">${esc(draft.description)}</textarea>
@@ -2642,6 +2680,7 @@ async function saveDrawer({ silent = false } = {}) {
       body: {
         name: draft.name.trim(),
         originalTitle: draft.originalTitle.trim(),
+        companies: parseTags(draft.companiesText),
         releaseYear: releaseYear ? Number(releaseYear) : null,
         description: draft.description.trim(),
         tags: parseTags(draft.tagsText),

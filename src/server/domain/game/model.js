@@ -112,6 +112,13 @@ function normalizeGame(game) {
     name: game.name || cleanFolderName(game.folderName || path.basename(game.folderPath)),
     originalTitle: game.originalTitle || '',
     releaseYear: normalizeReleaseYear(game.releaseYear),
+    companies: (Array.isArray(game.companies)
+      ? game.companies
+      : (typeof game.company === 'string' && game.company.trim() ? [game.company] : []))
+      .filter((company) => typeof company === 'string')
+      .map((company) => company.trim().slice(0, 60))
+      .filter(Boolean)
+      .slice(0, 12),
     description: game.description || '',
     tags: Array.isArray(game.tags)
       ? game.tags.filter((tag) => typeof tag === 'string').slice(0, 12)
@@ -136,6 +143,7 @@ function normalizeGame(game) {
       tags: !!game.userEdited?.tags,
       entry: !!game.userEdited?.entry,
       releaseYear: !!game.userEdited?.releaseYear,
+      companies: !!game.userEdited?.companies,
     },
     knownApp: !!game.knownApp,
     knownName: game.knownName || '',

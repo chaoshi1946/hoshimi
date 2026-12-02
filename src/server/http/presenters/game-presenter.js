@@ -25,6 +25,7 @@ function presentGame(game, { isRunning = false } = {}) {
     id: game.id,
     name: game.name,
     originalTitle: game.originalTitle,
+    companies: Array.isArray(game.companies) ? game.companies : [],
     releaseYear: game.releaseYear || null,
     description: game.description,
     tags: game.tags,

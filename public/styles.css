@@ -4345,3 +4345,13 @@ html[data-theme="light"] .onboarding-mark { background: rgba(110, 86, 198, 0.08)
 .gps-vault-stats > div { display: block; }
 
 .gps-vault-hero { min-height: clamp(450px, 52vh, 600px); }
+.gps-vault-repair {
+  white-space: normal !important;
+  text-align: right;
+  line-height: 1.55;
+  overflow: visible !important;
+}
+.gps-vault-repair.warn { color: #f0b56b; }
+html[data-theme="light"] .gps-vault-repair.warn { color: #a45f18; }
+.gps-vault-repair.ok { color: var(--dim); }
+.game-repair-summary { white-space: normal !important; text-align: right; line-height: 1.55; }

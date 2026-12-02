@@ -31,12 +31,13 @@ function aiMessages(context, evidence) {
    判断要点：VNDB 的 title 字段有时是罗马字音译（如 Tsuki ni Yorisou Otome no Sahou、Mahou Shoujo no Majo Saiban），这不是英文标题，绝对不能直接当 name；有正式中文译名（titles 里 zh-Hans 且 official）时通常用中文，除非 A 或 B 成立；官方有日文名本身不代表中文社区习惯用日文，B 必须有 web/中文社区证据。版本号、汉化组名、书名号不要加。示例结果：ATRI -My Dear Moments- → 英文；LimeLight Lemonade Jam → 英文；Doki Doki Literature Club! → 英文；月に寄りそう乙女の作法 → 近月少女的礼仪；魔法少女ノ魔女裁判 → 魔法少女的魔女审判；圣女不死心 ～…～ → 圣女不死心。
 3. originalTitle：优先使用日文原名（alttitle / japaneseTitle / titles 里 ja/main 的标题）；没有日文原名则用英文官方名。
 3.1 releaseYear：作品首次正式发行的年份，四位数字，例如 2019；只填年份，不要月份。优先使用 VNDB 的 released 或官方资料；不要使用汉化版、移植版、重制版的发行年份；不能确定时填 null，不要猜。
+3.2 companies：作品所属会社 / 开发商，最多 4 个；优先使用日文或官方会社名，多个会社全部列出；不能确定时填空数组 []，不要猜。
 4. description：2-4 句中文，110-180 字，先写题材 / 设定，再写玩法 / 结构 / 看点，最后可加一句氛围；不剧透，不写“本作是一款……”这类套话，不编造证据和 readme 里没有的内容。
 5. tags：4-12 个具体中文标签（如 心理恐怖、推理、女装、FD），最多 12 个；不要 galgame、视觉小说、ADV 这类泛标签。标签多了要自然换行，不要挤向右侧。
 6. matchScore 是程序计算的匹配分，只能参考，不能代替你核对标题。
 7. 如果网络证据不足以确认，但你能仅凭文件夹名 / exe 名 / README 确定这是哪部作品，允许使用已有知识：confidence 0.5-0.75，matched 可以为 false，evidence 写 ["模型知识"]；description 仍要克制，不编造细节。只有在完全不确定、或上下文与证据明显对不上时才留空：name 用文件夹的干净名称，description 用空字符串，confidence 不高于 0.2，matched 为 false；宁可留空也不要猜。
 8. 只输出 JSON，格式：
-{"games":[{"folder":"文件夹名","name":"","originalTitle":"","releaseYear":null,"description":"","tags":[],"confidence":0.0,"matched":false,"evidence":[]}]}
+{"games":[{"folder":"文件夹名","name":"","originalTitle":"","companies":[],"releaseYear":null,"description":"","tags":[],"confidence":0.0,"matched":false,"evidence":[]}]}
    其中 evidence 填实际采用来源的简短标签（如 "VNDB v50283"）。
 
 上下文：
@@ -71,13 +72,14 @@ function knowledgeMessages(context) {
 
 其他：
 - releaseYear：作品首次正式发行的年份，四位数字；优先官方 / VNDB 的 released；不确定填 null，不要用汉化版或移植版年份。
+- companies：作品所属会社 / 开发商，最多 4 个；不能确定时填空数组 []，不要猜。
 - description：2-4 句中文，110-180 字，先写题材 / 设定，再写玩法 / 结构 / 看点，不剧透，不编造。
 - tags：4-12 个具体中文标签，最多 12 个。
 - 如果只是猜测或完全不确定：name 用文件夹干净名称，description 空，confidence 不高于 0.2，matched 为 false。
 - 如果使用了已有知识填写，evidence 填 ["模型知识"]。
 
 只输出 JSON：
-{"games":[{"folder":"文件夹名","name":"","originalTitle":"","releaseYear":null,"description":"","tags":[],"confidence":0.0,"matched":false,"evidence":[]}]}
+{"games":[{"folder":"文件夹名","name":"","originalTitle":"","companies":[],"releaseYear":null,"description":"","tags":[],"confidence":0.0,"matched":false,"evidence":[]}]}
 
 上下文：
 ${JSON.stringify(context, null, 2)}`;
@@ -175,6 +177,12 @@ function applyAiResults(
     const releaseYear = normalizeReleaseYear(item.releaseYear);
     if (releaseYear && (force || !game.userEdited.releaseYear)) {
       game.releaseYear = releaseYear;
+    }
+    if (Array.isArray(item.companies) && item.companies.length && (force || !game.userEdited.companies)) {
+      game.companies = [...new Set(item.companies
+        .filter((company) => typeof company === 'string')
+        .map((company) => cleanAiText(company, 60))
+        .filter(Boolean))].slice(0, 12);
     }
     if (Array.isArray(item.tags) && (force || !game.userEdited.tags) && item.tags.length) {
       game.tags = [...new Set(item.tags
