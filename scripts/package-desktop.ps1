@@ -71,7 +71,8 @@ $manifest = [ordered]@{
   description = "Hoshimi Galgame Library"
   main = "electron/main.js"
 }
-$manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $app "package.json") -Encoding UTF8
+$manifestJson = $manifest | ConvertTo-Json -Depth 4
+[IO.File]::WriteAllText((Join-Path $app "package.json"), $manifestJson, (New-Object System.Text.UTF8Encoding($false)))
 
 # Keep user data out of releases.
 $data = Join-Path $Output "data"
