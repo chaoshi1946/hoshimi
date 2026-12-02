@@ -4127,3 +4127,71 @@ html[data-theme="light"] .boot-mark svg {
 }
 html[data-theme="light"] .boot-sub { color: #746a80; }
 .boot-inner { position: relative; z-index: 1; }
+/* Restore the original DSH-style 46px titlebar while keeping native Snap hit areas. */
+html.desktop-shell .desktop-titlebar {
+  height: 46px;
+  gap: 4px;
+  padding: 0 142px 0 4px;
+  background: linear-gradient(180deg, #0f1120 0%, #070911 100%);
+  border-top: 1px solid #2c3149;
+  border-bottom: 1px solid #1d2132;
+}
+html[data-theme="light"].desktop-shell .desktop-titlebar {
+  background: linear-gradient(180deg, #faf7f0 0%, #f2ece2 100%);
+  border-top-color: #e2dbee;
+  border-bottom-color: #e1d9cf;
+}
+html.desktop-shell .tb-sidebar {
+  width: 34px;
+  height: 32px;
+  border-radius: 8px;
+}
+html.desktop-shell .tb-menu-trigger {
+  min-width: 48px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+html.desktop-shell .tb-menu-pop { top: 42px; }
+html.desktop-shell .tb-menu-scrim { inset: 46px 0 0 0; }
+html.desktop-shell .app-shell {
+  height: calc(100vh - 46px);
+  height: calc(100dvh - 46px);
+  margin-top: 46px;
+}
+html.desktop-shell .bg { top: 46px; }
+
+.tb-window-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  width: 138px;
+  height: 46px;
+  pointer-events: none;
+  -webkit-app-region: no-drag;
+}
+.tb-win {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  color: #d6d9e4;
+}
+.tb-win svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.05;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+html[data-theme="light"] .tb-win { color: #3e3746; }
+.tb-win-close { color: #e7e9ef; }
+html[data-theme="light"] .tb-win-close { color: #3e3746; }
+.tb-win .tb-restore-glyph { display: none; }
+body.window-maximized .tb-win-max .tb-maximize-glyph { display: none; }
+body.window-maximized .tb-win-max .tb-restore-glyph { display: block; }

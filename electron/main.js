@@ -14,7 +14,7 @@ const logDir = path.join(dataDir, 'logs');
 const runtimeFile = path.join(dataDir, 'runtime.json');
 const uiThemeFile = path.join(dataDir, 'ui-theme.json');
 const appLog = path.join(logDir, 'desktop.log');
-const titleBarHeight = 40;
+const titleBarHeight = 46;
 
 let mainWindow = null;
 let serverProcess = null;
@@ -23,7 +23,6 @@ let ownsServer = false;
 let quitting = false;
 
 app.setName('星见');
-app.setAppUserModelId('com.hoshimi.library');
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
@@ -177,10 +176,8 @@ function stopServer() {
   serverProcess = null;
 }
 
-function themeColors(light) {
-  return light
-    ? { color: '#f7f4ed', symbolColor: '#24252a' }
-    : { color: '#090a13', symbolColor: '#eef0f8' };
+function themeColors(_light) {
+  return { color: '#00000000', symbolColor: '#00000000' };
 }
 
 function storedThemeLight() {
@@ -208,6 +205,11 @@ function applyTitleBarTheme(light) {
     });
     mainWindow.setBackgroundColor(light ? '#f7f4ed' : '#05060b');
   } catch {}
+}
+
+function sendWindowState() {
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return;
+  mainWindow.webContents.send('hoshimi:window-state', mainWindow.isMaximized());
 }
 
 function createWindow() {
@@ -242,7 +244,11 @@ function createWindow() {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     mainWindow.show();
     mainWindow.focus();
+    setTimeout(sendWindowState, 350);
   });
+  mainWindow.on('maximize', sendWindowState);
+  mainWindow.on('unmaximize', sendWindowState);
+  mainWindow.webContents.on('did-finish-load', sendWindowState);
   mainWindow.on('closed', () => {
     mainWindow = null;
     if (!quitting) app.quit();

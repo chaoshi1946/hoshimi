@@ -285,6 +285,9 @@ function initDesktopTitlebar() {
   });
 
   $('#sidebarToggle')?.addEventListener('click', () => toggleUserSidebar());
+  window.hoshimiHost?.onWindowState?.(maximized => {
+    document.body.classList.toggle('window-maximized', Boolean(maximized));
+  });
 }
 
 function init() {

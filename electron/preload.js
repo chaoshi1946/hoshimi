@@ -11,5 +11,9 @@ contextBridge.exposeInMainWorld('hoshimiHost', {
   },
   edit(action) {
     ipcRenderer.send('hoshimi:edit', String(action));
+  },
+  onWindowState(callback) {
+    if (typeof callback !== 'function') return;
+    ipcRenderer.on('hoshimi:window-state', (_event, maximized) => callback(Boolean(maximized)));
   }
 });
