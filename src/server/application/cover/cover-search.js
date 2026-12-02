@@ -333,22 +333,27 @@ async function collectTavilyCoverCandidates(game, evidence, { limit = 5 } = {}) 
   }
 
   if (candidates.length < limit) {
+    const blockedImageHost = /(pinterest|pinimg|tiktok|youtube|ytimg|bilibili|weibo|facebook|instagram|twitter|twimg|reddit|discord|telegram)/i;
     const imageUrls = [...tavilyImageUrls]
-      .filter(url => isTrustedCoverHost(url) || isCoverContentHost(url))
-      .slice(0, 10);
+      .filter(url => /^https?:\/\//i.test(url) && !COVER_BAD_IMAGE.test(url) && !blockedImageHost.test(url))
+      .slice(0, 12);
     const imageResults = await Promise.all(imageUrls.map(async imageUrl => {
       if (deadline - Date.now() < 700) return null;
       const image = await downloadImage(imageUrl, 'https://www.tavily.com/', Math.min(3000, deadline - Date.now()));
-      return image && isHighResTitleArt(image) ? image : null;
+      if (!image) return null;
+      const portrait = image.h >= image.w;
+      const usable = isHighResTitleArt(image)
+        || isPageCoverImage(image)
+        || (portrait ? image.w >= 350 && image.h >= 450 : image.w >= 600 && image.h >= 300);
+      return usable ? image : null;
     }));
     for (const image of imageResults) {
       if (!image || candidates.length >= limit) continue;
-      addCandidate(image, coverHostOf(image.url) || 'Tavily 图片', image.url);
+      addCandidate(image, 'Tavily 图片 · ' + (coverHostOf(image.url) || '网络'), image.url);
     }
   }
 
   if (candidates.length < limit) {
-    const keys = imageRelevanceKeys(game, null);
     const bingQueries = buildCoverQueries(game, evidence, { cover: true }).slice(0, 2);
     for (const query of bingQueries) {
       if (candidates.length >= limit || deadline - Date.now() < 2200) break;
@@ -360,12 +365,12 @@ async function collectTavilyCoverCandidates(game, evidence, { limit = 5 } = {}) 
         if (!result?.url) continue;
         const text = [result.title, result.url, result.referer].filter(Boolean).join(' ');
         if (COVER_BAD_IMAGE.test(text)) continue;
-        if (keys.length && !isRelevantImage(result, keys)) continue;
         const image = await downloadImage(result.url, result.referer || 'https://cn.bing.com/', Math.min(3500, deadline - Date.now()));
         if (!image) continue;
-        const portrait = image.h >= image.w * 1.05;
+        const portrait = image.h >= image.w;
         const usable = isHighResTitleArt(image)
-          || (portrait ? image.w >= 500 && image.h >= 650 : image.w >= 800 && image.h >= 450);
+          || isPageCoverImage(image)
+          || (portrait ? image.w >= 350 && image.h >= 450 : image.w >= 600 && image.h >= 300);
         if (usable) addCandidate(image, 'Bing 封面', result.referer || result.url);
       }
     }

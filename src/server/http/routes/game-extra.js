@@ -99,7 +99,7 @@ async function handleGameExtraRoutes({
     const candidates = await collectTavilyCoverCandidates(
       game,
       { vndb: [], web: [] },
-      { limit: Math.min(5, 10 - nonNetwork.length) },
+      { limit: Math.min(8, 10 - nonNetwork.length) },
     );
     const added = [];
     if (candidates.length) clearNetworkCoverOptions(game);
