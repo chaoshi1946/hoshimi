@@ -107,6 +107,8 @@ internal sealed class LauncherForm : Form
     private Button? _maximizeButton;
     private Button? _closeButton;
     private PopupMenuForm? _titleMenu;
+    private long _lastTitleBarClickTick;
+    private Point _lastTitleBarClickPoint;
     private Panel? _leftResizeGrip;
     private Panel? _rightResizeGrip;
     private Panel? _bottomResizeGrip;
@@ -156,6 +158,12 @@ internal sealed class LauncherForm : Form
             ApplyWindowTheme(false);
             BeginInvoke(new Action(() => ApplyWindowTheme(_lightTheme)));
             ActiveControl = null;
+            _windowedBounds = Bounds;
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) =>
+            {
+                if (IsDisposed) return;
+                BeginInvoke(new Action(EnsureWindowOnScreen));
+            };
             await StartAsync();
         };
     }
@@ -237,7 +245,6 @@ internal sealed class LauncherForm : Form
         bar.Controls.Add(right);
 
         bar.MouseDown += TitleBarMouseDown;
-        bar.DoubleClick += (_, _) => ToggleMaximize();
 
         Controls.Add(bar);
     }
@@ -465,7 +472,36 @@ internal sealed class LauncherForm : Form
     private void TitleBarMouseDown(object? sender, MouseEventArgs e)
     {
         if (e.Button != MouseButtons.Left) return;
-        if (!IsMaximizedState) _windowedBounds = Bounds;
+        long now = Environment.TickCount64;
+        Size doubleClickSize = SystemInformation.DoubleClickSize;
+        bool doubleClick = _lastTitleBarClickTick != 0
+            && now - _lastTitleBarClickTick <= SystemInformation.DoubleClickTime
+            && Math.Abs(e.X - _lastTitleBarClickPoint.X) <= doubleClickSize.Width / 2
+            && Math.Abs(e.Y - _lastTitleBarClickPoint.Y) <= doubleClickSize.Height / 2;
+        if (doubleClick)
+        {
+            _lastTitleBarClickTick = 0;
+            ToggleMaximize();
+            return;
+        }
+        _lastTitleBarClickTick = now;
+        _lastTitleBarClickPoint = e.Location;
+        if (IsMaximizedState)
+        {
+            Rectangle saved = ClampWindowedBounds(_windowedBounds);
+            Point current = Cursor.Position;
+            double ratio = Bounds.Width > 0
+                ? Math.Clamp((current.X - Bounds.Left) / (double)Bounds.Width, 0d, 1d)
+                : 0.5d;
+            int left = current.X - (int)Math.Round(saved.Width * ratio);
+            int top = current.Y - 23;
+            RestoreFromMaximize();
+            Bounds = ClampWindowedBounds(new Rectangle(left, top, saved.Width, saved.Height));
+        }
+        else
+        {
+            _windowedBounds = Bounds;
+        }
         ReleaseCapture();
         SendMessage(Handle, 0xA1, (IntPtr)0x2, IntPtr.Zero);
         ApplySnapAfterDrag();
@@ -498,20 +534,66 @@ internal sealed class LauncherForm : Form
     private void MaximizeToWorkArea(Screen? screen = null, bool preserveSavedBounds = false)
     {
         if (WindowState == FormWindowState.Maximized) return;
-        if (!preserveSavedBounds) _windowedBounds = Bounds;
-        screen ??= Screen.FromRectangle(Bounds) ?? Screen.PrimaryScreen!;
+        _windowedBounds = ClampWindowedBounds(preserveSavedBounds ? _windowedBounds : Bounds);
+        screen ??= ScreenFromWindowedBounds();
         MaximizedBounds = screen.WorkingArea;
         WindowState = FormWindowState.Maximized;
         ApplyWindowChromeState();
+    }
+
+    private Screen ScreenFromWindowedBounds()
+    {
+        return ScreenForBounds(_windowedBounds);
     }
 
     private void RestoreFromMaximize()
     {
         if (WindowState == FormWindowState.Maximized)
             WindowState = FormWindowState.Normal;
+        _windowedBounds = ClampWindowedBounds(_windowedBounds);
         if (_windowedBounds.Width > 0 && _windowedBounds.Height > 0)
             Bounds = _windowedBounds;
         ApplyWindowChromeState();
+    }
+
+    private static Screen ScreenForBounds(Rectangle bounds)
+    {
+        Screen? screen = Screen.AllScreens
+            .Select(candidate => new
+            {
+                Screen = candidate,
+                Intersection = Rectangle.Intersect(candidate.WorkingArea, bounds)
+            })
+            .Where(item => item.Intersection.Width >= 80 && item.Intersection.Height >= 80)
+            .OrderByDescending(item => item.Intersection.Width * item.Intersection.Height)
+            .Select(item => item.Screen)
+            .FirstOrDefault();
+        return screen ?? Screen.PrimaryScreen ?? Screen.AllScreens[0];
+    }
+
+    private Rectangle ClampWindowedBounds(Rectangle bounds)
+    {
+        Screen screen = ScreenForBounds(bounds);
+        Rectangle area = screen.WorkingArea;
+        int width = Math.Max(1000, Math.Min(area.Width, bounds.Width));
+        int height = Math.Max(640, Math.Min(area.Height, bounds.Height));
+        int x = Math.Clamp(bounds.X, area.Left, Math.Max(area.Left, area.Right - width));
+        int y = Math.Clamp(bounds.Y, area.Top, Math.Max(area.Top, area.Bottom - height));
+        return new Rectangle(x, y, width, height);
+    }
+
+    private void EnsureWindowOnScreen()
+    {
+        if (WindowState != FormWindowState.Normal) return;
+        Rectangle current = Bounds;
+        bool visible = Screen.AllScreens.Any(screen =>
+        {
+            Rectangle intersection = Rectangle.Intersect(screen.WorkingArea, current);
+            return intersection.Width >= 80 && intersection.Height >= 80;
+        });
+        if (visible) return;
+        _windowedBounds = ClampWindowedBounds(current);
+        Bounds = _windowedBounds;
     }
 
     private void ToggleMaximize()
@@ -540,11 +622,13 @@ internal sealed class LauncherForm : Form
     private void ApplyWindowShape()
     {
         if (!IsHandleCreated) return;
+        if (WindowState == FormWindowState.Minimized) return;
         if (IsMaximizedState)
         {
             Region = null;
             return;
         }
+        if (Width < 8 || Height < 8) return;
         try
         {
             const float radius = 12F;
@@ -642,7 +726,14 @@ internal sealed class LauncherForm : Form
     protected override void WndProc(ref Message m)
     {
         const int WM_NCHITTEST = 0x84;
+        const int WM_NCLBUTTONDBLCLK = 0xA3;
         const int HTCLIENT = 1;
+
+        if (m.Msg == WM_NCLBUTTONDBLCLK)
+        {
+            m.Result = IntPtr.Zero;
+            return;
+        }
 
         if (m.Msg == WM_NCHITTEST && WindowState == FormWindowState.Normal)
         {
