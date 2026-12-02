@@ -159,10 +159,11 @@ internal sealed class LauncherForm : Form
             BeginInvoke(new Action(() => ApplyWindowTheme(_lightTheme)));
             ActiveControl = null;
             _windowedBounds = Bounds;
+            EnsureWindowOnScreen(force: true);
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) =>
             {
                 if (IsDisposed) return;
-                BeginInvoke(new Action(EnsureWindowOnScreen));
+                BeginInvoke(new Action(() => EnsureWindowOnScreen(force: true)));
             };
             await StartAsync();
         };
@@ -580,18 +581,13 @@ internal sealed class LauncherForm : Form
         return new Rectangle(x, y, width, height);
     }
 
-    private void EnsureWindowOnScreen()
+    private void EnsureWindowOnScreen(bool force = false)
     {
         if (WindowState != FormWindowState.Normal) return;
-        Rectangle current = Bounds;
-        bool visible = Screen.AllScreens.Any(screen =>
-        {
-            Rectangle intersection = Rectangle.Intersect(screen.WorkingArea, current);
-            return intersection.Width >= 80 && intersection.Height >= 80;
-        });
-        if (visible) return;
-        _windowedBounds = ClampWindowedBounds(current);
-        Bounds = _windowedBounds;
+        Rectangle clamped = ClampWindowedBounds(Bounds);
+        if (!force && clamped == Bounds) return;
+        _windowedBounds = clamped;
+        Bounds = clamped;
     }
 
     private void ToggleMaximize()
