@@ -4247,5 +4247,16 @@ body.sidebar-collapsed .brand-mark svg {
 }
 body.sidebar-collapsed .version {
   display: block;
-  visibility: hidden;
+  visibility: visible;
+  width: 100%;
+  padding: 0;
+  text-align: center;
+  font-size: 7px;
+  line-height: 12.75px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
 }
+body.sidebar-collapsed .version-full { display: none; }
+body.sidebar-collapsed .version-short { display: inline; }
+.version-short { display: none; }
