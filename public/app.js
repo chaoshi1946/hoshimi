@@ -3745,18 +3745,22 @@ async function findOnlineCover(gameId, { fromModal = false } = {}) {
 function maybeShowApiOnboarding() {
   const params = new URLSearchParams(location.search);
   if (params.has('noboot') || params.get('static') === '1') return;
-  if (state.settings.deepseek?.hasKey) return;
+  if (state.settings.deepseek?.hasKey && state.settings.tavily?.hasKey) return;
   try {
     if (localStorage.getItem(API_ONBOARDING_KEY)) return;
   } catch {}
   if (state.modal) return;
   const ds = state.settings.deepseek || {};
+  const tv = state.settings.tavily || {};
   state.modal = {
     type: 'onboarding',
     data: {
       key: '',
       baseUrl: ds.baseUrl || 'https://api.deepseek.com',
       model: ds.model || 'deepseek-chat',
+      tavilyKey: '',
+      hasDeepseek: !!ds.hasKey,
+      hasTavily: !!tv.hasKey,
       saving: false,
       error: ''
     }
@@ -3773,8 +3777,8 @@ function renderApiOnboardingModal() {
         <div class="modal-head">
           <div>
             <div class="modal-eyebrow">FIRST RUN · AI SERVICE</div>
-            <h2 class="modal-title">让星见认识你的游戏</h2>
-            <div class="modal-sub">配置 DeepSeek 后，扫描新游戏时可以自动补全名称、原名、发行年、简介和标签。</div>
+            <h2 class="modal-title">${data.hasDeepseek ? '补全 AI 网络搜索' : '让星见认识你的游戏'}</h2>
+            <div class="modal-sub">DeepSeek 用于补全资料，Tavily 用于联网搜索封面和资料页。两者都可以稍后配置。</div>
           </div>
           <button class="icon-btn modal-close" type="button" data-action="onboarding-skip" aria-label="稍后设置">${icon('x')}</button>
         </div>
@@ -3782,17 +3786,17 @@ function renderApiOnboardingModal() {
           <div class="onboarding-hero">
             <div class="onboarding-mark">${icon('sparkles')}</div>
             <div>
-              <b>API Key 只保存在本机</b>
-              <p>不会上传到星见服务器；只在你启用 AI 补全时由本机直接请求 DeepSeek。</p>
+              <b>Key 只保存在本机</b>
+              <p>不会上传到星见服务器；只在启用 AI 补全或联网搜索时由本机直接请求对应服务。</p>
             </div>
           </div>
           <div class="field">
-            <label>DEEPSEEK API KEY</label>
+            <label>DEEPSEEK API KEY ${data.hasDeepseek ? '· 已配置' : ''}</label>
             <input class="input mono" type="password" data-onboarding-field="key" value="${esc(data.key)}"
-              placeholder="sk-…" autocomplete="off" spellcheck="false" autofocus>
+              placeholder="${data.hasDeepseek ? '已保存 · 留空保持不变' : 'sk-…'}" autocomplete="off" spellcheck="false" autofocus>
           </div>
           <details class="onboarding-advanced">
-            <summary>高级设置（可选）</summary>
+            <summary>DeepSeek 高级设置（可选）</summary>
             <div class="settings-grid">
               <div class="field">
                 <label>BASE URL</label>
@@ -3806,8 +3810,14 @@ function renderApiOnboardingModal() {
               </div>
             </div>
           </details>
+          <div class="field onboarding-tavily">
+            <label>TAVILY API KEY · 可选</label>
+            <input class="input mono" type="password" data-onboarding-field="tavilyKey" value="${esc(data.tavilyKey)}"
+              placeholder="${data.hasTavily ? '已保存 · 留空保持不变' : 'tvly-…'}" autocomplete="off" spellcheck="false">
+            <div class="settings-note">用于 AI 网络搜索封面和资料页；不填写不影响扫描、启动和 DeepSeek 补全。</div>
+          </div>
           ${data.error ? `<div class="onboarding-error">${esc(data.error)}</div>` : ''}
-          <div class="settings-note">也可以先跳过，之后在「设置 → AI 服务」里配置。跳过不会影响启动、扫描和游戏启动。</div>
+          <div class="settings-note">也可以先跳过，之后在「设置 → AI 服务 / 封面搜索」里配置。跳过不会影响启动、扫描和游戏启动。</div>
         </div>
         <div class="modal-foot">
           <button class="btn btn-ghost" type="button" data-action="onboarding-skip">稍后设置</button>
@@ -3823,8 +3833,9 @@ async function saveApiOnboarding() {
   const data = state.modal && state.modal.type === 'onboarding' ? state.modal.data : null;
   if (!data || data.saving) return;
   const key = String(data.key || '').trim();
-  if (!key) {
-    data.error = '请填写 DeepSeek API Key，或选择「稍后设置」。';
+  const tavilyKey = String(data.tavilyKey || '').trim();
+  if (!data.hasDeepseek && !key && !tavilyKey) {
+    data.error = '请至少填写一个 Key，或选择「稍后设置」。';
     renderModal();
     return;
   }
@@ -3832,19 +3843,18 @@ async function saveApiOnboarding() {
   data.error = '';
   renderModal();
   try {
-    const result = await api('/api/settings', {
-      method: 'POST',
-      body: {
-        deepseek: { apiKey: key, baseUrl: data.baseUrl, model: data.model },
-        autoEnrich: true
-      }
-    });
+    const body = { autoEnrich: true };
+    if (key) {
+      body.deepseek = { apiKey: key, baseUrl: data.baseUrl, model: data.model };
+    }
+    if (tavilyKey) body.tavilyKey = tavilyKey;
+    const result = await api('/api/settings', { method: 'POST', body });
     if (result.settings) state.settings = result.settings;
     try { localStorage.setItem(API_ONBOARDING_KEY, 'done'); } catch {}
     closeModal();
     renderChrome();
     renderView();
-    toast('API 已配置，可以开始扫描游戏库', 'success');
+    toast('AI 配置已保存', 'success');
   } catch (err) {
     data.saving = false;
     data.error = err.message;

@@ -4365,3 +4365,4 @@ html[data-theme="light"] .onboarding-mark { background: rgba(110, 86, 198, 0.08)
 .gps-vault-section-last { display: flex; flex-direction: column; flex: 1; }
 .gps-vault-stats { flex: 1; }
 .gps-vault-stats > div { display: flex; flex-direction: column; justify-content: center; }
+.onboarding-tavily { margin-top: 16px; }
