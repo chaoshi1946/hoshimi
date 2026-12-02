@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 const { AppError } = require('../../shared/errors');
 const { isFile } = require('../../shared/path-utils');

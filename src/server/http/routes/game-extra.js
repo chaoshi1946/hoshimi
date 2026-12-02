@@ -102,7 +102,6 @@ async function handleGameExtraRoutes({
       { limit: Math.min(8, 10 - nonNetwork.length) },
     );
     const added = [];
-    if (candidates.length) clearNetworkCoverOptions(game);
     for (const candidate of candidates) {
       const option = addCoverOption(game, candidate.image, 'network', candidate.credit, candidate.sourceUrl);
       if (option && !added.includes(option.id)) added.push(option.id);
