@@ -360,11 +360,17 @@ function loadPreferences() {
 }
 
 let sidebarAnimationTimer = null;
+const SIDEBAR_AUTO_COLLAPSE_WIDTH = 1100;
+
+function effectiveSidebarCollapsed() {
+  return !!state.sidebarCollapsed || window.innerWidth < SIDEBAR_AUTO_COLLAPSE_WIDTH;
+}
 
 function syncSidebarToggle() {
   const toggle = $('#sidebarToggle');
   if (!toggle) return;
-  toggle.title = state.sidebarCollapsed ? '展开侧边栏' : '收起侧边栏';
+  const collapsed = effectiveSidebarCollapsed();
+  toggle.title = collapsed ? '展开侧边栏' : '收起侧边栏';
   toggle.setAttribute('aria-label', toggle.title);
 }
 
@@ -374,24 +380,20 @@ function applySidebarState() {
   const shell = $('.app-shell');
   if (shell) shell.style.gridTemplateColumns = '';
   body.classList.remove('sidebar-collapsing', 'sidebar-expanding', 'sidebar-expand-in');
-  body.classList.toggle('sidebar-collapsed', !!state.sidebarCollapsed);
+  body.classList.toggle('sidebar-collapsed', effectiveSidebarCollapsed());
   syncSidebarToggle();
 }
 
-function setSidebarCollapsed(next) {
+function animateSidebarCollapsed(collapsed) {
   if (sidebarAnimationTimer) {
     clearTimeout(sidebarAnimationTimer);
     sidebarAnimationTimer = null;
   }
-  state.sidebarCollapsed = !!next;
-  try {
-    localStorage.setItem('hoshimi:sidebar-collapsed-v2', state.sidebarCollapsed ? '1' : '0');
-  } catch {}
   const body = document.body;
   const shell = $('.app-shell');
   body.classList.remove('sidebar-collapsing', 'sidebar-expanding', 'sidebar-expand-in');
 
-  if (state.sidebarCollapsed) {
+  if (collapsed) {
     body.classList.remove('sidebar-collapsed');
     body.classList.add('sidebar-collapsing');
     if (shell) shell.style.gridTemplateColumns = '56px minmax(0, 1fr)';
@@ -418,6 +420,29 @@ function setSidebarCollapsed(next) {
   syncSidebarToggle();
 }
 
+function setSidebarCollapsed(next) {
+  state.sidebarCollapsed = !!next;
+  try {
+    localStorage.setItem('hoshimi:sidebar-collapsed-v2', state.sidebarCollapsed ? '1' : '0');
+  } catch {}
+  animateSidebarCollapsed(effectiveSidebarCollapsed());
+}
+
+function toggleUserSidebar() {
+  if (window.innerWidth < SIDEBAR_AUTO_COLLAPSE_WIDTH) {
+    toast('窗口较窄，侧边栏保持收起', 'info');
+    return;
+  }
+  setSidebarCollapsed(!state.sidebarCollapsed);
+}
+
+let lastAutoCollapsed = window.innerWidth < SIDEBAR_AUTO_COLLAPSE_WIDTH;
+window.addEventListener('resize', () => {
+  const auto = window.innerWidth < SIDEBAR_AUTO_COLLAPSE_WIDTH;
+  if (auto === lastAutoCollapsed) return;
+  lastAutoCollapsed = auto;
+  animateSidebarCollapsed(effectiveSidebarCollapsed());
+});
 function applyState(data, { attachDone = true } = {}) {
   state.games = Array.isArray(data.games) ? data.games : [];
   state.settings = data.settings || {};
@@ -3979,7 +4004,7 @@ function bindEvents() {
       const message = event.data;
       if (!message || message.type !== 'hoshimi-host') return;
       if (message.action === 'toggle-sidebar') {
-        setSidebarCollapsed(!state.sidebarCollapsed);
+        toggleUserSidebar();
       }
     });
   }
@@ -4119,7 +4144,7 @@ async function handleAction(action, el, event) {
       await deleteDownloadTask(el.dataset.id);
       break;
     case 'toggle-sidebar':
-      setSidebarCollapsed(!state.sidebarCollapsed);
+      toggleUserSidebar();
       break;
     case 'open-settings':
       closeMenu();
