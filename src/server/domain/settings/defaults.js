@@ -57,7 +57,6 @@ function createDefaultSettings(defaultRoot) {
       model: 'deepseek-chat',
     },
     autoEnrich: true,
-    devMode: false,
     detailMode: 'drawer',
     pageStyle: 'editorial',
     recentPlayFilter: DEFAULT_RECENT_PLAY_FILTER,

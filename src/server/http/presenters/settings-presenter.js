@@ -26,7 +26,6 @@ function presentSettings(
     downloadAutoExtract: settings.downloadAutoExtract !== false,
     downloadAutoAdd: settings.downloadAutoAdd !== false,
     autoEnrich: !!settings.autoEnrich,
-    devMode: settings.devMode === true,
     recentPlayFilter: normalizeRecentPlayFilter(settings.recentPlayFilter),
     detailMode: settings.detailMode === 'full' ? 'full' : 'drawer',
     pageStyle: ['editorial', 'store', 'official', 'archive'].includes(settings.pageStyle)

@@ -6,9 +6,6 @@ contextBridge.exposeInMainWorld('hoshimiHost', {
   setTheme(light) {
     ipcRenderer.send('hoshimi:set-theme', Boolean(light));
   },
-  setDevMode(enabled) {
-    ipcRenderer.send('hoshimi:set-dev-mode', Boolean(enabled));
-  },
   openDevTools() {
     ipcRenderer.send('hoshimi:open-dev-tools');
   },

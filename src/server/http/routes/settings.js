@@ -58,7 +58,6 @@ async function handleSettingsRoutes({
       }
     }
     if (body.autoEnrich !== undefined) settings.autoEnrich = !!body.autoEnrich;
-    if (body.devMode !== undefined) settings.devMode = body.devMode === true;
     if (body.recentPlayFilter !== undefined) {
       settings.recentPlayFilter = normalizeRecentPlayFilter(body.recentPlayFilter);
     }

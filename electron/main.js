@@ -20,8 +20,8 @@ let mainWindow = null;
 let serverProcess = null;
 let serverPort = 0;
 let ownsServer = false;
-let devMode = false;
 let devShortcutRegistered = false;
+let lastDevToolsToggle = 0;
 let quitting = false;
 
 app.setName('星见');
@@ -215,15 +215,17 @@ function sendWindowState() {
 }
 
 function toggleDevTools() {
-  if (!devMode || !mainWindow || mainWindow.isDestroyed()) return;
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const now = Date.now();
+  if (now - lastDevToolsToggle < 300) return;
+  lastDevToolsToggle = now;
   const contents = mainWindow.webContents;
   if (contents.isDevToolsOpened()) contents.closeDevTools();
   else contents.openDevTools({ mode: 'detach' });
 }
 
 function syncDevShortcut() {
-  const canRegister = devMode
-    && mainWindow
+  const canRegister = mainWindow
     && !mainWindow.isDestroyed()
     && mainWindow.isFocused();
   if (canRegister && !devShortcutRegistered) {
@@ -279,11 +281,13 @@ function createWindow() {
   });
   mainWindow.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return;
-    const devShortcut = input.key === 'F12'
-      || (input.control && input.shift && input.key.toLowerCase() === 'i');
+    if (input.key === 'F12') {
+      event.preventDefault();
+      return;
+    }
+    const devShortcut = input.control && input.shift && input.key.toLowerCase() === 'i';
     if (devShortcut) {
       event.preventDefault();
-      if (!devMode || !mainWindow || mainWindow.isDestroyed()) return;
       toggleDevTools();
       return;
     }
@@ -316,16 +320,8 @@ ipcMain.on('hoshimi:set-theme', (_event, light) => {
   applyTitleBarTheme(value);
 });
 
-ipcMain.on('hoshimi:set-dev-mode', (_event, enabled) => {
-  devMode = Boolean(enabled);
-  if (!devMode && mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents.isDevToolsOpened()) {
-    mainWindow.webContents.closeDevTools();
-  }
-  syncDevShortcut();
-});
-
 ipcMain.on('hoshimi:open-dev-tools', () => {
-  if (!devMode || !mainWindow || mainWindow.isDestroyed()) return;
+  if (!mainWindow || mainWindow.isDestroyed()) return;
   mainWindow.webContents.openDevTools({ mode: 'detach' });
 });
 
