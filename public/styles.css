@@ -4381,25 +4381,6 @@ html[data-theme="light"] .gps-vault-repair.warn { color: #a45f18; }
 @media (max-width: 760px) {
   .drawer-meta-grid { grid-template-columns: 1fr; }
 }
-.repair-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  margin: 0 0 18px;
-  padding: 13px 16px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: linear-gradient(120deg, rgba(196, 181, 253, 0.07), rgba(103, 232, 249, 0.025));
-}
-.repair-toolbar-copy { min-width: 0; }
-.repair-toolbar-copy p { margin: 4px 0 0; color: var(--faint); font-size: 11px; line-height: 1.6; }
-.repair-toolbar-copy b { color: var(--text); }
-.repair-batch-btn { flex: none; }
-@media (max-width: 720px) {
-  .repair-toolbar { align-items: flex-start; flex-direction: column; }
-  .repair-batch-btn { width: 100%; justify-content: center; }
-}
 .drawer-ai-actions {
   display: flex;
   align-items: center;
@@ -4409,3 +4390,5 @@ html[data-theme="light"] .gps-vault-repair.warn { color: #a45f18; }
 @media (max-width: 980px) {
   .drawer-ai-actions { flex-wrap: wrap; justify-content: flex-end; }
 }
+
+.repair-batch-btn { height: 30px; padding: 0 10px; font-size: 10.5px; flex: none; }

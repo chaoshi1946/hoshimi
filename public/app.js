@@ -1449,7 +1449,6 @@ function renderView() {
 
   const showHero = state.tab === 'all' && !state.query.trim();
   let html = '';
-  if (state.tab === 'missing') html += renderRepairToolbar();
   if (showHero) {
     const featured = pickFeatured(list);
     if (featured) html += '<div id="heroRoot">' + renderHero(featured) + '</div>';
@@ -1461,20 +1460,6 @@ function renderView() {
   view.innerHTML = html;
   syncBatchEnrichButton();
   if (showHero) startHeroCarousel(list);
-}
-
-function renderRepairToolbar() {
-  const total = state.games.filter(metadataIncomplete).length;
-  return `
-    <div class="repair-toolbar">
-      <div class="repair-toolbar-copy">
-        <span class="eyebrow">NEEDS ATTENTION</span>
-        <p>共 <b>${total}</b> 部缺信息。批量补全会调用 AI 补齐缺少字段，不覆盖已完成内容。</p>
-      </div>
-      <button class="btn btn-primary repair-batch-btn" id="batchEnrichBtn" type="button" data-action="batch-enrich-missing">
-        ${icon('sparkles')}<span id="batchEnrichLabel">批量补全</span>
-      </button>
-    </div>`;
 }
 
 function syncBatchEnrichButton() {
@@ -2035,9 +2020,11 @@ function renderShelf(list) {
         ).join('')}
       </div>`
     : '';
-  const shelfHint = state.tab === 'recent'
-    ? ''
-    : `<span class="shelf-hint">${esc(SORTS[state.sort])} · 点击查看详情 · 右键更多</span>`;
+  const repairAction = state.tab === 'missing'
+    ? `<button class="btn btn-soft btn-sm repair-batch-btn" id="batchEnrichBtn" type="button" data-action="batch-enrich-missing">
+        ${icon('sparkles')}<span id="batchEnrichLabel">批量补全</span>
+      </button>`
+    : '';
   return `
     <div class="shelf-head">
       <div class="shelf-title">
@@ -2047,7 +2034,7 @@ function renderShelf(list) {
       </div>
       <div class="shelf-controls">
         ${recentFilter}
-        ${shelfHint}
+        ${repairAction}
       </div>
     </div>`;
 }
