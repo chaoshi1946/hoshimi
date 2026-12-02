@@ -3880,16 +3880,23 @@ body.sidebar-collapsed .sidebar-foot { left: 10px; right: 10px; bottom: 14px; }
   .sidebar-foot { left: 12px; right: 12px; }
 }
 
-/* Preserve the LIBRARY slot as a separator in the collapsed rail. */
+/* Preserve the LIBRARY slot as a compact label in the collapsed rail. */
 body.sidebar-collapsed .nav-label {
   display: block;
-  height: 1px;
+  height: 14px;
   padding: 0;
-  margin: 8px 4px 10px;
+  margin: 9px 0 7px;
   overflow: hidden;
-  font-size: 0;
-  background: var(--line);
+  font-size: 8px;
+  line-height: 14px;
+  letter-spacing: 0.18em;
+  text-align: center;
+  color: var(--faint);
+  background: transparent;
 }
+.nav-label-short { display: none; }
+body.sidebar-collapsed .nav-label-full { display: none; }
+body.sidebar-collapsed .nav-label-short { display: inline; }
 
 /* Collapsed rail: settings is an icon button, not a squeezed full-width row. */
 body.sidebar-collapsed .sidebar-foot .ai-chip {
@@ -3964,7 +3971,7 @@ body.sidebar-collapsed .brand-mark {
   margin: 5px 0;
 }
 body.sidebar-collapsed .brand-mark svg { width: 22px; height: 22px; }
-body.sidebar-collapsed .nav-label { margin: 11px 4px 10px; }
+body.sidebar-collapsed .nav-label { margin: 9px 0 7px; }
 body.sidebar-collapsed .sidebar-foot {
   left: 10px;
   right: 10px;
