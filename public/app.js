@@ -2384,11 +2384,6 @@ function renderDataDrawer() {
   const saveBusy = state.busy.save;
   const hasKey = !!(state.settings.deepseek && state.settings.deepseek.hasKey);
   const canLaunch = !!draft.entry && selectedEntryExists && game.folderExists && !game.running;
-  const aiSourceLabel = (game.aiSources && game.aiSources[0]) ? String(game.aiSources[0]).split(' · ')[0] : '';
-  const descriptionSource = game.aiAt
-    ? (aiSourceLabel || '在线资料')
-    : (game.source === 'catalog' ? '精选资料' : '自动识别');
-  const aiSourcesTitle = (game.aiSources || []).join('\n');
 
   const entryRows = entryCandidates.length
     ? entryCandidates.map(cand => {
@@ -2464,7 +2459,6 @@ function renderDataDrawer() {
           <div class="section">
             <div class="section-head">
               <div class="section-title">${icon('edit')}简介<span class="required-star" title="必填">*</span></div>
-              <span class="section-hint" title="${esc(aiSourcesTitle)}">${esc(descriptionSource)}</span>
               <button class="btn btn-soft btn-sm drawer-ai-inline" type="button" data-action="enrich" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="AI 补全会覆盖名称 / 原名 / 发行年份 / 会社 / 简介 / 标签">${icon(aiBusy ? 'refresh' : 'sparkles', aiBusy ? 'spin' : '')}${aiBusy ? '补全中…' : 'AI 补全资料'}</button>
             </div>
             <div class="field">
