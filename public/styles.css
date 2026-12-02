@@ -4362,7 +4362,18 @@ html[data-theme="light"] .gps-vault-repair.warn { color: #a45f18; }
   margin-top: 14px;
 }
 .drawer-meta-grid .field { margin: 0; }
-.required-heart {
+.drawer-meta-grid .field label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--dim);
+  text-transform: uppercase;
+}
+
+.required-star {
   margin-left: 5px;
   color: #ff667f;
   font-size: 11px;

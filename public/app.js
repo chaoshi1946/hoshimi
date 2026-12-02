@@ -2452,7 +2452,7 @@ function renderDataDrawer() {
           <input class="drawer-sub-input" data-field="originalTitle" value="${esc(draft.originalTitle)}" maxlength="160" placeholder="原名 / 副标题">
           <div class="drawer-meta-grid">
             <div class="field">
-              <label>发行年份<span class="required-heart" title="必填">♥</span></label>
+              <label>发行年份<span class="required-star" title="必填">*</span></label>
               <input class="input" type="number" data-field="releaseYear" value="${esc(draft.releaseYear)}" min="1900" max="2100" placeholder="例如 2019">
             </div>
             <div class="field">
@@ -2463,7 +2463,7 @@ function renderDataDrawer() {
 
           <div class="section">
             <div class="section-head">
-              <div class="section-title">${icon('edit')}简介<span class="required-heart" title="必填">♥</span></div>
+              <div class="section-title">${icon('edit')}简介<span class="required-star" title="必填">*</span></div>
               <span class="section-hint" title="${esc(aiSourcesTitle)}">${esc(descriptionSource)}</span>
               <button class="btn btn-soft btn-sm drawer-ai-inline" type="button" data-action="enrich" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="AI 补全会覆盖名称 / 原名 / 发行年份 / 会社 / 简介 / 标签">${icon(aiBusy ? 'refresh' : 'sparkles', aiBusy ? 'spin' : '')}${aiBusy ? '补全中…' : 'AI 补全资料'}</button>
             </div>
@@ -2474,7 +2474,7 @@ function renderDataDrawer() {
 
           <div class="section">
             <div class="section-head">
-              <div class="section-title">${icon('filter')}标签<span class="required-heart" title="必填">♥</span></div>
+              <div class="section-title">${icon('filter')}标签<span class="required-star" title="必填">*</span></div>
               <span class="section-hint">用 / 或、分隔</span>
             </div>
             <input class="input" data-field="tagsText" value="${esc(draft.tagsText)}" placeholder="例如：校园 / 恋爱喜剧 / 汉化">
