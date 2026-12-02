@@ -4,6 +4,7 @@ const { AppError } = require('../../shared/errors');
 const { isFile } = require('../../shared/path-utils');
 const { coverHashBuffer, coverHashFile, imageDimensions } = require('../../domain/cover/image');
 const https = require('node:https');
+const http = require('node:http');
 
 async function mapLimit(items, concurrency, mapper) {
   const results = new Array(items.length);
@@ -18,7 +19,9 @@ async function mapLimit(items, concurrency, mapper) {
   return results;
 }
 
-function downloadImageViaHttps(url, referer, timeoutMs = 6000) {  return new Promise(resolve => {
+function downloadImageViaHttps(url, referer, timeoutMs = 6000) {
+  if (!/^https?:\/\//i.test(String(url || ''))) return Promise.resolve(null);
+  return new Promise(resolve => {
     let settled = false;
     let totalTimer = null;
     const finish = value => {
@@ -27,7 +30,8 @@ function downloadImageViaHttps(url, referer, timeoutMs = 6000) {  return new Pro
       if (totalTimer) clearTimeout(totalTimer);
       resolve(value);
     };
-    const req = https.get(
+    const client = /^http:/i.test(url) ? http : https;
+    const req = client.get(
       url,
       {
         headers: {
