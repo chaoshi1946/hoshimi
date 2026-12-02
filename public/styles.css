@@ -3883,12 +3883,12 @@ body.sidebar-collapsed .sidebar-foot { left: 10px; right: 10px; bottom: 14px; }
 /* Preserve the LIBRARY slot as a compact label in the collapsed rail. */
 body.sidebar-collapsed .nav-label {
   display: block;
-  height: 14px;
+  height: 14.25px;
   padding: 0;
-  margin: 9px 0 7px;
+  margin: 0 0 8px;
   overflow: hidden;
   font-size: 8px;
-  line-height: 14px;
+  line-height: 14.25px;
   letter-spacing: 0.18em;
   text-align: center;
   color: var(--faint);
@@ -3971,7 +3971,7 @@ body.sidebar-collapsed .brand-mark {
   margin: 5px 0;
 }
 body.sidebar-collapsed .brand-mark svg { width: 22px; height: 22px; }
-body.sidebar-collapsed .nav-label { margin: 9px 0 7px; }
+body.sidebar-collapsed .nav-label { margin: 0 0 8px; }
 body.sidebar-collapsed .sidebar-foot {
   left: 10px;
   right: 10px;
