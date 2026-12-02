@@ -4331,55 +4331,17 @@ button.brand:focus-visible {
 html[data-theme="light"] .onboarding-hero { background: rgba(110, 86, 198, 0.05); }
 html[data-theme="light"] .onboarding-mark { background: rgba(110, 86, 198, 0.08); border-color: rgba(110, 86, 198, 0.16); }
 
-/* Detail pages: fill one screen when content allows, scroll only when it cannot. */
-.main.page-detail .view { height: auto; min-height: 100%; }
-.gps-vault-page { height: auto; min-height: 100%; overflow: visible; }
-.gps-vault-body { overflow: visible; }
-.gps-vault-hero { min-height: clamp(400px, 48vh, 560px); }
-.gps-vault-main { padding-top: clamp(14px, 2.2vh, 22px); padding-bottom: clamp(14px, 2.2vh, 24px); }
-.gps-vault-about { line-height: 1.95; }
-.game-page { min-height: 100%; padding-bottom: 40px; }
-.game-page-about { margin-top: clamp(28px, 4.5vh, 54px); }
-.game-details-head, .game-facts, .game-page-bottom { margin-top: clamp(18px, 3vh, 48px); }
-@media (max-height: 820px) {
-  .gps-vault-hero { min-height: 365px; }
-  .gps-vault-main { padding-top: 12px; padding-bottom: 14px; }
-  .gps-vault-about { line-height: 1.85; }
-  .gps-vault-section { padding-top: 14px; margin-top: 14px; }
-  .game-page-about { margin-top: 26px; }
-  .game-details-head, .game-facts, .game-page-bottom { margin-top: 18px; }
-}
-/* Fill the detail viewport with artwork instead of leaving a dead strip below. */
-.main.page-detail .view { height: 100%; min-height: 100%; }
-.gps-vault-page { height: auto; min-height: 100%; overflow: visible; }
-.gps-vault-hero { flex: 1 1 auto; }
-.gps-vault-body { flex: 0 0 auto; }
-/* Keep detail content compact; extra viewport height belongs to the artwork, not an empty gap. */
-.gps-vault-section-last { margin-top: 0; }
-.gps-vault-side-actions { margin-top: 18px; }
-/* Let the comic-style artwork take unused height instead of stretching the information columns. */
-.gps-vault-main, .gps-vault-side { height: auto; }
-.gps-vault-body { align-items: start; }
-/* Use the remaining detail height for the stats instead of an empty block. */
-.gps-vault-main { height: 100%; }
-.gps-vault-section-last { display: flex; flex-direction: column; flex: 1; }
-.gps-vault-stats { flex: 1; }
-.gps-vault-stats > div { display: flex; flex-direction: column; justify-content: center; }
 .onboarding-tavily { margin-top: 16px; }
-/* Compact play stats; distribute leftover height as spacing, never by stretching cards. */
+
+/* Detail layout: intro top-left, game info top-right, play log bottom-left. */
+.main.page-detail .view { height: 100%; min-height: 0; }
+.gps-vault-page { height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; }
 .gps-vault-hero { flex: 0 0 auto; }
-.gps-vault-body {
-  flex: 1 1 auto;
-  align-items: stretch;
-  padding-inline: clamp(20px, 3.5vw, 72px);
-}
-.gps-vault-main {
-  height: 100%;
-  justify-content: center;
-  gap: clamp(18px, 4vh, 52px);
-  padding-block: clamp(16px, 2.6vh, 34px);
-}
+.gps-vault-body { flex: 1 1 auto; min-height: 0; overflow: visible; }
+.gps-vault-main { height: 100%; }
 .gps-vault-side { height: 100%; }
-.gps-vault-section-last { display: block; flex: none; margin-top: 0; }
+.gps-vault-section-last { margin-top: auto; }
 .gps-vault-stats { flex: none; }
-.gps-vault-stats > div { display: block; justify-content: normal; }
+.gps-vault-stats > div { display: block; }
+
+.gps-vault-hero { min-height: clamp(450px, 52vh, 600px); }
