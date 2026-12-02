@@ -4349,3 +4349,19 @@ html[data-theme="light"] .onboarding-mark { background: rgba(110, 86, 198, 0.08)
   .game-page-about { margin-top: 26px; }
   .game-details-head, .game-facts, .game-page-bottom { margin-top: 18px; }
 }
+/* Fill the detail viewport with artwork instead of leaving a dead strip below. */
+.main.page-detail .view { height: 100%; min-height: 100%; }
+.gps-vault-page { height: auto; min-height: 100%; overflow: visible; }
+.gps-vault-hero { flex: 1 1 auto; }
+.gps-vault-body { flex: 0 0 auto; }
+/* Keep detail content compact; extra viewport height belongs to the artwork, not an empty gap. */
+.gps-vault-section-last { margin-top: 0; }
+.gps-vault-side-actions { margin-top: 18px; }
+/* Let the comic-style artwork take unused height instead of stretching the information columns. */
+.gps-vault-main, .gps-vault-side { height: auto; }
+.gps-vault-body { align-items: start; }
+/* Use the remaining detail height for the stats instead of an empty block. */
+.gps-vault-main { height: 100%; }
+.gps-vault-section-last { display: flex; flex-direction: column; flex: 1; }
+.gps-vault-stats { flex: 1; }
+.gps-vault-stats > div { display: flex; flex-direction: column; justify-content: center; }
