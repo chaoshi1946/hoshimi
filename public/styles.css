@@ -1546,10 +1546,10 @@ html[data-theme="light"] .recent-filter-btn.active { background: rgba(110, 86, 1
   line-height: 1.42;
   letter-spacing: 0.005em;
   color: #f2f3fa;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  display: block;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 .card-orig {
   font-family: var(--mono);
