@@ -523,9 +523,13 @@ function applyHash() {
     return;
   }
   if (state.pageGameId) {
+    const snapshot = libraryReturnState;
+    libraryReturnState = null;
     state.pageGameId = null;
+    if (snapshot) restoreLibraryViewState(snapshot);
     renderChrome();
     renderView();
+    restoreLibraryScroll(snapshot?.scrollTop);
   }
   if (hash === 'favorites') {
     setTab('favorites');
@@ -1354,6 +1358,7 @@ function startAcqPolling() {
 }
 
 function openAcquisitionPage() {
+  libraryReturnState = null;
   state.tab = 'acquisition';
   state.pageGameId = null;
   state.collectionId = null;
@@ -2477,11 +2482,48 @@ async function deleteCoverOption(id, optionId) {
   }
 }
 
+let libraryReturnState = null;
+
+function captureLibraryViewState() {
+  const main = document.querySelector('.main');
+  return {
+    tab: state.tab,
+    collectionId: state.collectionId,
+    query: state.query,
+    sort: state.sort,
+    view: state.view,
+    hash: location.hash || '#/',
+    scrollTop: main ? main.scrollTop : 0,
+  };
+}
+
+function restoreLibraryViewState(snapshot) {
+  if (!snapshot) return;
+  if (TABS[snapshot.tab]) state.tab = snapshot.tab;
+  state.collectionId = snapshot.collectionId || null;
+  state.query = snapshot.query || '';
+  if (SORTS[snapshot.sort]) state.sort = snapshot.sort;
+  if (snapshot.view === 'grid' || snapshot.view === 'list') state.view = snapshot.view;
+}
+
+function restoreLibraryScroll(top) {
+  if (typeof top !== 'number') return;
+  requestAnimationFrame(() => {
+    const main = document.querySelector('.main');
+    if (!main) return;
+    main.scrollTop = top;
+    requestAnimationFrame(() => {
+      if (main.scrollTop !== top) main.scrollTop = top;
+    });
+  });
+}
+
 function openGamePage(id) {
   const game = state.games.find(g => g.id === id);
   if (!game) return;
   closeMenu();
   if (state.drawerId) closeDrawerForce();
+  if (!state.pageGameId) libraryReturnState = captureLibraryViewState();
   state.pageGameId = id;
   if (location.hash !== '#game/' + id) {
     history.pushState({ game: id }, '', '#game/' + id);
@@ -2493,14 +2535,16 @@ function openGamePage(id) {
 }
 
 function closeGamePage() {
+  const snapshot = libraryReturnState;
+  libraryReturnState = null;
   state.pageGameId = null;
+  if (snapshot) restoreLibraryViewState(snapshot);
   if (location.hash.startsWith('#game/')) {
-    history.replaceState({}, '', '#/');
+    history.replaceState({}, '', snapshot?.hash || '#/');
   }
   renderChrome();
   renderView();
-  const main = document.querySelector('.main');
-  if (main) main.scrollTo({ top: 0, behavior: 'smooth' });
+  restoreLibraryScroll(snapshot?.scrollTop);
 }
 
 function currentDrawerGame() {
@@ -5180,6 +5224,7 @@ async function goHome() {
     return;
   }
   if (state.tab === 'acquisition') stopAcqPolling();
+  libraryReturnState = null;
   state.tab = 'all';
   state.collectionId = null;
   state.pageGameId = null;
@@ -5194,6 +5239,7 @@ async function goHome() {
 
 function setTab(tab) {
   const wasPage = !!state.pageGameId;
+  if (wasPage) libraryReturnState = null;
   if (tab === 'favorites' && state.tab === 'favorites' && state.collectionId) {
     state.collectionId = null;
     state.pageGameId = null;
