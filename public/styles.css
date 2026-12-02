@@ -4101,3 +4101,29 @@ html[data-theme="light"] .tb-menu-pop button:hover { background: rgba(20, 24, 40
   -webkit-app-region: no-drag;
 }
 html.desktop-shell .tb-menu-scrim.is-open { display: block; }
+/* Daylight boot: warm paper wash, visible progress track, brighter halo. */
+.boot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 44%, rgba(196, 181, 253, 0.10), transparent 34%);
+}
+html[data-theme="light"] .boot::after {
+  background:
+    radial-gradient(circle at 50% 44%, rgba(167, 139, 250, 0.16), transparent 28%),
+    radial-gradient(circle at 62% 54%, rgba(103, 232, 249, 0.10), transparent 32%);
+}
+html[data-theme="light"] .boot-line {
+  background: rgba(46, 37, 56, 0.11);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+html[data-theme="light"] .boot-line i {
+  background: linear-gradient(90deg, #a78bfa, #f0abfc 52%, #67e8f9);
+  box-shadow: 0 0 12px rgba(167, 139, 250, 0.35);
+}
+html[data-theme="light"] .boot-mark svg {
+  filter: drop-shadow(0 0 20px rgba(139, 92, 246, 0.30));
+}
+html[data-theme="light"] .boot-sub { color: #746a80; }
+.boot-inner { position: relative; z-index: 1; }

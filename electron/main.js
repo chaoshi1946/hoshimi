@@ -5,13 +5,14 @@ const fsp = fs.promises;
 const path = require('node:path');
 const http = require('node:http');
 const { spawn, execFileSync } = require('node:child_process');
-const { app, BrowserWindow, ipcMain, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, nativeTheme } = require('electron');
 
 const rootDir = app.isPackaged ? path.dirname(process.resourcesPath) : path.resolve(__dirname, '..');
 const appPath = app.isPackaged ? path.join(process.resourcesPath, 'app') : rootDir;
 const dataDir = path.join(rootDir, 'data');
 const logDir = path.join(dataDir, 'logs');
 const runtimeFile = path.join(dataDir, 'runtime.json');
+const uiThemeFile = path.join(dataDir, 'ui-theme.json');
 const appLog = path.join(logDir, 'desktop.log');
 const titleBarHeight = 40;
 
@@ -182,6 +183,21 @@ function themeColors(light) {
     : { color: '#090a13', symbolColor: '#eef0f8' };
 }
 
+function storedThemeLight() {
+  try {
+    const data = JSON.parse(fs.readFileSync(uiThemeFile, 'utf8'));
+    if (typeof data.light === 'boolean') return data.light;
+  } catch {}
+  return !nativeTheme.shouldUseDarkColors;
+}
+
+function persistTheme(light) {
+  try {
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.writeFileSync(uiThemeFile, JSON.stringify({ light: Boolean(light) }), 'utf8');
+  } catch {}
+}
+
 function applyTitleBarTheme(light) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const colors = themeColors(Boolean(light));
@@ -190,11 +206,13 @@ function applyTitleBarTheme(light) {
       ...colors,
       height: titleBarHeight
     });
+    mainWindow.setBackgroundColor(light ? '#f7f4ed' : '#05060b');
   } catch {}
 }
 
 function createWindow() {
   const icon = path.join(rootDir, 'hoshimi.ico');
+  const initialLight = storedThemeLight();
   mainWindow = new BrowserWindow({
     width: 1500,
     height: 900,
@@ -202,11 +220,11 @@ function createWindow() {
     minHeight: 640,
     show: false,
     title: '星见 · Galgame Library',
-    backgroundColor: '#05060b',
+    backgroundColor: initialLight ? '#f7f4ed' : '#05060b',
     icon: fs.existsSync(icon) ? icon : undefined,
     titleBarStyle: 'hidden',
     titleBarOverlay: {
-      ...themeColors(false),
+      ...themeColors(initialLight),
       height: titleBarHeight
     },
     webPreferences: {
@@ -254,7 +272,9 @@ async function start() {
 }
 
 ipcMain.on('hoshimi:set-theme', (_event, light) => {
-  applyTitleBarTheme(Boolean(light));
+  const value = Boolean(light);
+  persistTheme(value);
+  applyTitleBarTheme(value);
 });
 
 ipcMain.on('hoshimi:window-action', (_event, action) => {
