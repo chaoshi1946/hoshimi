@@ -100,7 +100,7 @@ internal sealed class LauncherForm : Form
     private bool _lightTheme;
     private Rectangle _windowedBounds = new Rectangle(0, 0, 1500, 900);
     private Panel? _titleBar;
-    private Button? _sidebarButton;
+    private Label? _sidebarButton;
     private Button? _appMenuButton;
     private Button? _editMenuButton;
     private Button? _minimizeButton;
@@ -183,7 +183,18 @@ internal sealed class LauncherForm : Form
             Padding = new Padding(0, 7, 0, 0)
         };
 
-        _sidebarButton = MakeIconButton("", 34, "展开 / 收起侧边栏");
+        _sidebarButton = new Label
+        {
+            Width = 34,
+            Height = 32,
+            AutoSize = false,
+            BackColor = Color.Transparent,
+            ForeColor = Color.FromArgb(210, 214, 228),
+            Cursor = Cursors.Hand,
+            Text = "",
+            AccessibleName = "展开 / 收起侧边栏",
+            Margin = new Padding(2, 0, 2, 0)
+        };
         _sidebarButton.Paint += DrawPanelIcon;
         _sidebarButton.Click += (_, _) => ToggleSidebar();
 
@@ -290,17 +301,9 @@ internal sealed class LauncherForm : Form
         return button;
     }
 
-    private Button MakeIconButton(string glyph, int width, string accessible)
-    {
-        Button button = MakeTitleButton(glyph, width);
-        button.Font = new Font("Segoe Fluent Icons", 10.5F, FontStyle.Regular, GraphicsUnit.Point);
-        button.AccessibleName = accessible;
-        return button;
-    }
-
     private void DrawPanelIcon(object? sender, PaintEventArgs e)
     {
-        if (sender is not Button button) return;
+        if (sender is not Control button) return;
         Rectangle box = new Rectangle(
             (button.ClientSize.Width - 16) / 2,
             (button.ClientSize.Height - 14) / 2,
@@ -649,13 +652,14 @@ internal sealed class LauncherForm : Form
             {
                 if (grip != null) grip.BackColor = background;
             }
-            foreach (Button? button in new[] { _sidebarButton, _appMenuButton, _editMenuButton, _minimizeButton, _maximizeButton, _closeButton })
+            foreach (Button? button in new[] { _appMenuButton, _editMenuButton, _minimizeButton, _maximizeButton, _closeButton })
             {
                 if (button == null) continue;
                 button.ForeColor = foreground;
                 button.FlatAppearance.MouseOverBackColor = Color.Transparent;
                 button.FlatAppearance.MouseDownBackColor = Color.Transparent;
             }
+            if (_sidebarButton != null) _sidebarButton.ForeColor = foreground;
             if (_closeButton != null)
             {
                 _closeButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(196, 43, 28);
@@ -1021,7 +1025,11 @@ internal sealed class LauncherForm : Form
         private readonly Color _muted;
         private readonly Color _hover;
         private readonly Color _border;
-        private readonly System.Windows.Forms.Timer _fadeTimer;
+        private readonly System.Windows.Forms.Timer _motionTimer;
+        private readonly Stopwatch _motionClock = new();
+        private Point _restingLocation;
+        private bool _closing;
+        private bool _allowClose;
 
         public PopupMenuForm(IReadOnlyList<MenuEntry> entries, bool light)
         {
@@ -1042,7 +1050,8 @@ internal sealed class LauncherForm : Form
             ForeColor = _foreground;
             Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Regular);
             Opacity = 0;
-            _fadeTimer = new System.Windows.Forms.Timer { Interval = 15 };
+            _motionTimer = new System.Windows.Forms.Timer { Interval = 16 };
+            _motionTimer.Tick += (_, _) => AnimateMotion();
 
             const int width = 220;
             const int itemHeight = 32;
@@ -1140,24 +1149,68 @@ internal sealed class LauncherForm : Form
         {
             base.OnShown(e);
             ApplyRoundedRegion();
+            _restingLocation = Location;
+            Location = new Point(_restingLocation.X, _restingLocation.Y - 5);
             Opacity = 0;
-            _fadeTimer.Tick += (_, _) =>
-            {
-                Opacity = Math.Min(1, Opacity + 0.16);
-                if (Opacity >= 1) _fadeTimer.Stop();
-            };
-            _fadeTimer.Start();
+            _closing = false;
+            _motionClock.Restart();
+            _motionTimer.Start();
             BeginInvoke(new Action(() =>
             {
                 Deactivate += (_, _) => Close();
             }));
         }
 
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (!_allowClose)
+            {
+                e.Cancel = true;
+                if (!_closing)
+                {
+                    _closing = true;
+                    _motionClock.Restart();
+                    _motionTimer.Start();
+                }
+                return;
+            }
+            base.OnFormClosing(e);
+        }
+
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            _fadeTimer.Stop();
-            _fadeTimer.Dispose();
+            _motionTimer.Stop();
+            _motionTimer.Dispose();
             base.OnFormClosed(e);
+        }
+
+        private void AnimateMotion()
+        {
+            double duration = _closing ? 90d : 130d;
+            double progress = Math.Min(1d, _motionClock.Elapsed.TotalMilliseconds / duration);
+            double eased = 1d - Math.Pow(1d - progress, 3d);
+            if (_closing)
+            {
+                Opacity = Math.Max(0d, 1d - eased);
+                Location = new Point(_restingLocation.X, _restingLocation.Y - (int)Math.Round(3d * eased));
+                if (progress >= 1d)
+                {
+                    _motionTimer.Stop();
+                    _allowClose = true;
+                    Close();
+                }
+            }
+            else
+            {
+                Opacity = eased;
+                Location = new Point(_restingLocation.X, _restingLocation.Y - (int)Math.Round(5d * (1d - eased)));
+                if (progress >= 1d)
+                {
+                    _motionTimer.Stop();
+                    Opacity = 1d;
+                    Location = _restingLocation;
+                }
+            }
         }
 
         protected override void OnResize(EventArgs e)
