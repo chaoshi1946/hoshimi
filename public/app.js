@@ -201,6 +201,12 @@ async function api(path, options = {}) {
   return data;
 }
 
+function syncDevMode() {
+  if (window.hoshimiHost?.setDevMode) {
+    try { window.hoshimiHost.setDevMode(state.settings?.devMode === true); } catch {}
+  }
+}
+
 function postNative(action) {
   if (window.hoshimiHost?.windowAction) {
     try {
@@ -548,6 +554,7 @@ function applyState(data, { attachDone = true } = {}) {
     state.scanJob = null;
   }
   if (state.scanJob && state.scanJob.status !== 'running') scheduleScanHide();
+  syncDevMode();
 }
 
 async function refreshState({ silent = false } = {}) {
@@ -3080,7 +3087,7 @@ function openSettings(tab = 'library') {
   state.modal = {
     type: 'settings',
     data: {
-      tab: ['library', 'ai', 'covers'].includes(tab) ? tab : 'library',
+      tab: ['library', 'ai', 'covers', 'dev'].includes(tab) ? tab : 'library',
       root: state.settings.root || '',
       key: '',
       hasKey: !!ds.hasKey,
@@ -3090,6 +3097,7 @@ function openSettings(tab = 'library') {
       baseUrl: ds.baseUrl || 'https://api.deepseek.com',
       model: ds.model || 'deepseek-chat',
       autoEnrich: state.settings.autoEnrich !== false,
+      devMode: state.settings.devMode === true,
       coverSearchPrompt: state.settings.coverSearchPrompt || COVER_DEFAULT_PROMPT,
       coverSources: (Array.isArray(state.settings.coverSources) && state.settings.coverSources.length
         ? state.settings.coverSources
@@ -3108,16 +3116,18 @@ function openSettings(tab = 'library') {
 function renderSettingsModal() {
   const data = state.modal.data;
   const test = data.test;
-  const activeTab = ['library', 'ai', 'covers'].includes(data.tab) ? data.tab : 'library';
+  const activeTab = ['library', 'ai', 'covers', 'dev'].includes(data.tab) ? data.tab : 'library';
   const tabs = [
     { id: 'library', icon: 'database', label: '游戏库', desc: '目录与扫描' },
     { id: 'ai', icon: 'brain', label: 'AI 服务', desc: 'DeepSeek 与补全' },
-    { id: 'covers', icon: 'search', label: '封面搜索', desc: '提示词与可信源' }
+    { id: 'covers', icon: 'search', label: '封面搜索', desc: '提示词与可信源' },
+    { id: 'dev', icon: 'terminal', label: '开发', desc: '调试与开发者工具' }
   ];
   const meta = {
     library: { eyebrow: 'LIBRARY', title: '游戏库', desc: '设置主目录，以及星见扫描游戏时使用的范围。' },
     ai: { eyebrow: 'AI SERVICE', title: 'AI 服务', desc: '配置用于补全名称、简介和标签的模型服务。' },
-    covers: { eyebrow: 'COVER SEARCH', title: '封面搜索', desc: '控制联网检索封面时使用的搜索服务、提示词和可信来源。' }
+    covers: { eyebrow: 'COVER SEARCH', title: '封面搜索', desc: '控制联网检索封面时使用的搜索服务、提示词和可信来源。' },
+    dev: { eyebrow: 'DEVELOPER', title: '开发', desc: '调试选项和开发者工具快捷键。' }
   }[activeTab];
   let testHtml = '';
   if (test) {
@@ -3248,6 +3258,27 @@ function renderSettingsModal() {
           </div>
         </section>
       </div>`;
+  } else if (activeTab === 'dev') {
+    body = `
+      <div class="settings-tab-body">
+        <section class="settings-block">
+          <div class="settings-block-head">
+            <h4>开发模式</h4>
+            <p>开启后可以在桌面端打开开发者工具，查看控制台、网络请求和页面元素。</p>
+          </div>
+          <div class="switch-line">
+            <span>启用开发者工具</span>
+            <button type="button" class="switch ${data.devMode ? 'on' : ''}" data-action="settings-toggle-dev" aria-label="开发模式"></button>
+          </div>
+          <div class="settings-note">
+            快捷键：<kbd>F12</kbd> 或 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>I</kbd>。关闭开发模式后，这两个快捷键不会打开控制台。
+          </div>
+          <div class="settings-actions" style="margin-top:14px">
+            <button class="btn btn-soft btn-sm" type="button" data-action="settings-open-devtools" ${state.settings.devMode === true ? '' : 'disabled'}>${icon('terminal')}打开开发者工具</button>
+            <span class="settings-note" style="margin:0">设置保存后生效</span>
+          </div>
+        </section>
+      </div>`;
   }
   return `
     <div class="modal-layer${state.modalOpen ? ' open' : ''}">
@@ -3304,6 +3335,7 @@ async function saveSettings() {
   const payload = {
     root: data.root,
     autoEnrich: data.autoEnrich,
+    devMode: !!data.devMode,
     coverSearchPrompt: data.coverSearchPrompt,
     coverSources: data.coverSources,
     tavilyKey: data.tavilyKey || '',
@@ -4368,6 +4400,15 @@ async function handleAction(action, el, event) {
     case 'settings-toggle-auto':
       state.modal.data.autoEnrich = !state.modal.data.autoEnrich;
       renderModal();
+      break;
+    case 'settings-toggle-dev':
+      state.modal.data.devMode = !state.modal.data.devMode;
+      renderModal();
+      break;
+    case 'settings-open-devtools':
+      if (state.modal?.data?.devMode && window.hoshimiHost?.openDevTools) {
+        try { window.hoshimiHost.openDevTools(); } catch {}
+      }
       break;
     case 'settings-reset-cover':
       state.modal.data.coverSearchPrompt = COVER_DEFAULT_PROMPT;

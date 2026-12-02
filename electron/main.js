@@ -5,7 +5,7 @@ const fsp = fs.promises;
 const path = require('node:path');
 const http = require('node:http');
 const { spawn, execFileSync } = require('node:child_process');
-const { app, BrowserWindow, ipcMain, shell, Menu, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, nativeTheme, globalShortcut } = require('electron');
 
 const rootDir = app.isPackaged ? path.dirname(process.resourcesPath) : path.resolve(__dirname, '..');
 const appPath = app.isPackaged ? path.join(process.resourcesPath, 'app') : rootDir;
@@ -20,6 +20,8 @@ let mainWindow = null;
 let serverProcess = null;
 let serverPort = 0;
 let ownsServer = false;
+let devMode = false;
+let devShortcutRegistered = false;
 let quitting = false;
 
 app.setName('星见');
@@ -212,6 +214,26 @@ function sendWindowState() {
   mainWindow.webContents.send('hoshimi:window-state', mainWindow.isMaximized());
 }
 
+function toggleDevTools() {
+  if (!devMode || !mainWindow || mainWindow.isDestroyed()) return;
+  const contents = mainWindow.webContents;
+  if (contents.isDevToolsOpened()) contents.closeDevTools();
+  else contents.openDevTools({ mode: 'detach' });
+}
+
+function syncDevShortcut() {
+  const canRegister = devMode
+    && mainWindow
+    && !mainWindow.isDestroyed()
+    && mainWindow.isFocused();
+  if (canRegister && !devShortcutRegistered) {
+    devShortcutRegistered = globalShortcut.register('CommandOrControl+Shift+I', toggleDevTools);
+  } else if (!canRegister && devShortcutRegistered) {
+    globalShortcut.unregister('CommandOrControl+Shift+I');
+    devShortcutRegistered = false;
+  }
+}
+
 function createWindow() {
   const icon = path.join(rootDir, 'hoshimi.ico');
   const initialLight = storedThemeLight();
@@ -246,6 +268,8 @@ function createWindow() {
     mainWindow.focus();
     setTimeout(sendWindowState, 350);
   });
+  mainWindow.on('focus', syncDevShortcut);
+  mainWindow.on('blur', syncDevShortcut);
   mainWindow.on('maximize', sendWindowState);
   mainWindow.on('unmaximize', sendWindowState);
   mainWindow.webContents.on('did-finish-load', sendWindowState);
@@ -254,7 +278,16 @@ function createWindow() {
     if (!quitting) app.quit();
   });
   mainWindow.webContents.on('before-input-event', (event, input) => {
-    if (input.type === 'keyDown' && (input.key === 'F11' || (input.key === 'Escape' && mainWindow.isFullScreen()))) {
+    if (input.type !== 'keyDown') return;
+    const devShortcut = input.key === 'F12'
+      || (input.control && input.shift && input.key.toLowerCase() === 'i');
+    if (devShortcut) {
+      event.preventDefault();
+      if (!devMode || !mainWindow || mainWindow.isDestroyed()) return;
+      toggleDevTools();
+      return;
+    }
+    if (input.key === 'F11' || (input.key === 'Escape' && mainWindow.isFullScreen())) {
       event.preventDefault();
     }
   });
@@ -281,6 +314,19 @@ ipcMain.on('hoshimi:set-theme', (_event, light) => {
   const value = Boolean(light);
   persistTheme(value);
   applyTitleBarTheme(value);
+});
+
+ipcMain.on('hoshimi:set-dev-mode', (_event, enabled) => {
+  devMode = Boolean(enabled);
+  if (!devMode && mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents.isDevToolsOpened()) {
+    mainWindow.webContents.closeDevTools();
+  }
+  syncDevShortcut();
+});
+
+ipcMain.on('hoshimi:open-dev-tools', () => {
+  if (!devMode || !mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.openDevTools({ mode: 'detach' });
 });
 
 ipcMain.on('hoshimi:window-action', (_event, action) => {
@@ -312,4 +358,7 @@ app.on('before-quit', () => {
 app.on('window-all-closed', () => {
   app.quit();
 });
-app.on('will-quit', stopServer);
+app.on('will-quit', () => {
+  stopServer();
+  globalShortcut.unregisterAll();
+});

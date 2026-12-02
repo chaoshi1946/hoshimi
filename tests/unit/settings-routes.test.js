@@ -76,6 +76,7 @@ test('POST settings validates root and updates editable fields', async () => {
       root: folder,
       deepseek: { baseUrl: 'https://api.example.com/v1/chat/completions', model: 'custom' },
       autoEnrich: false,
+      devMode: true,
       pageStyle: 'archive',
       detailMode: 'full',
       recentPlayFilter: '7d',
@@ -89,6 +90,7 @@ test('POST settings validates root and updates editable fields', async () => {
   assert.equal(settings.deepseek.baseUrl, 'https://api.example.com/v1');
   assert.equal(settings.deepseek.model, 'custom');
   assert.equal(settings.autoEnrich, false);
+  assert.equal(settings.devMode, true);
   assert.equal(settings.pageStyle, 'archive');
   assert.equal(settings.detailMode, 'full');
   assert.equal(settings.recentPlayFilter, '7d');

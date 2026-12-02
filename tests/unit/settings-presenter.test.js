@@ -23,6 +23,7 @@ test('presentSettings masks keys and preserves safe defaults', () => {
   assert.equal(view.tavily.fromEnv, false);
   assert.equal(view.downloadAutoExtract, true);
   assert.equal(view.autoEnrich, true);
+  assert.equal(view.devMode, false);
   assert.equal(view.detailMode, 'drawer');
   assert.equal(view.pageStyle, 'editorial');
   assert.equal(view.recentPlayFilter, '30d');
@@ -34,6 +35,7 @@ test('presentSettings normalizes unsafe values and reports env keys', () => {
   settings.pageStyle = 'unknown';
   settings.coverSources = ['https://www.vndb.org/path', 'bad'];
   settings.detailMode = 'full';
+  settings.devMode = true;
   settings.recentPlayFilter = '365d';
   const view = presentSettings(settings, {
     apiKey: 'custom',
@@ -46,6 +48,7 @@ test('presentSettings normalizes unsafe values and reports env keys', () => {
   assert.equal(view.tavily.fromEnv, true);
   assert.equal(view.pageStyle, 'editorial');
   assert.equal(view.detailMode, 'full');
+  assert.equal(view.devMode, true);
   assert.equal(view.recentPlayFilter, '365d');
   assert.deepEqual(view.coverSources, ['vndb.org']);
   assert.ok(view.coverSearchPrompt.length > 0);
