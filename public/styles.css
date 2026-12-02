@@ -4366,3 +4366,20 @@ html[data-theme="light"] .onboarding-mark { background: rgba(110, 86, 198, 0.08)
 .gps-vault-stats { flex: 1; }
 .gps-vault-stats > div { display: flex; flex-direction: column; justify-content: center; }
 .onboarding-tavily { margin-top: 16px; }
+/* Compact play stats; distribute leftover height as spacing, never by stretching cards. */
+.gps-vault-hero { flex: 0 0 auto; }
+.gps-vault-body {
+  flex: 1 1 auto;
+  align-items: stretch;
+  padding-inline: clamp(20px, 3.5vw, 72px);
+}
+.gps-vault-main {
+  height: 100%;
+  justify-content: center;
+  gap: clamp(18px, 4vh, 52px);
+  padding-block: clamp(16px, 2.6vh, 34px);
+}
+.gps-vault-side { height: 100%; }
+.gps-vault-section-last { display: block; flex: none; margin-top: 0; }
+.gps-vault-stats { flex: none; }
+.gps-vault-stats > div { display: block; justify-content: normal; }
