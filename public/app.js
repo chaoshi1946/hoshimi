@@ -596,24 +596,7 @@ function renderChrome() {
   const acquireCount = $('#countAcquire');
   if (acquireCount) acquireCount.textContent = counts.acquisition;
   $$('.nav-item').forEach(item => item.classList.toggle('active', item.dataset.tab === state.tab));
-
-  const batchBtn = $('#batchEnrichBtn');
-  if (batchBtn) {
-    const missingTargets = state.games.filter(metadataIncomplete);
-    batchBtn.style.display = state.tab === 'missing' ? '' : 'none';
-    batchBtn.disabled = !missingTargets.length
-      || !!state.busy.batchEnrich
-      || !(state.settings.deepseek && state.settings.deepseek.hasKey);
-    const label = $('#batchEnrichLabel');
-    if (label) {
-      label.textContent = state.busy.batchEnrich && state.batchEnrich
-        ? `补全中 ${state.batchEnrich.done}/${state.batchEnrich.total}`
-        : '批量补全';
-    }
-    batchBtn.title = !missingTargets.length
-      ? '没有缺信息游戏'
-      : (!(state.settings.deepseek && state.settings.deepseek.hasKey) ? '请先配置 DeepSeek API Key' : '只补全缺少的资料，不覆盖完整内容');
-  }
+  syncBatchEnrichButton();
 
   const tab = TABS[state.tab] || TABS.all;
   $('#pageTitle').textContent = tab.title;
@@ -1466,6 +1449,7 @@ function renderView() {
 
   const showHero = state.tab === 'all' && !state.query.trim();
   let html = '';
+  if (state.tab === 'missing') html += renderRepairToolbar();
   if (showHero) {
     const featured = pickFeatured(list);
     if (featured) html += '<div id="heroRoot">' + renderHero(featured) + '</div>';
@@ -1475,7 +1459,39 @@ function renderView() {
     ? '<div class="game-list">' + list.map((game, index) => renderRow(game, index)).join('') + '</div>'
     : '<div class="game-grid">' + list.map((game, index) => renderCard(game, index)).join('') + '</div>';
   view.innerHTML = html;
+  syncBatchEnrichButton();
   if (showHero) startHeroCarousel(list);
+}
+
+function renderRepairToolbar() {
+  const total = state.games.filter(metadataIncomplete).length;
+  return `
+    <div class="repair-toolbar">
+      <div class="repair-toolbar-copy">
+        <span class="eyebrow">NEEDS ATTENTION</span>
+        <p>共 <b>${total}</b> 部缺信息。批量补全会调用 AI 补齐缺少字段，不覆盖已完成内容。</p>
+      </div>
+      <button class="btn btn-primary repair-batch-btn" id="batchEnrichBtn" type="button" data-action="batch-enrich-missing">
+        ${icon('sparkles')}<span id="batchEnrichLabel">批量补全</span>
+      </button>
+    </div>`;
+}
+
+function syncBatchEnrichButton() {
+  const button = $('#batchEnrichBtn');
+  if (!button) return;
+  const targets = state.games.filter(metadataIncomplete);
+  const hasKey = !!(state.settings.deepseek && state.settings.deepseek.hasKey);
+  button.disabled = !targets.length || !!state.busy.batchEnrich || !hasKey;
+  const label = $('#batchEnrichLabel');
+  if (label) {
+    label.textContent = state.busy.batchEnrich && state.batchEnrich
+      ? `补全中 ${state.batchEnrich.done}/${state.batchEnrich.total}`
+      : '批量补全';
+  }
+  button.title = !targets.length
+    ? '没有缺信息游戏'
+    : (!hasKey ? '请先配置 DeepSeek API Key' : '只补全缺少的资料，不覆盖完整内容');
 }
 
 function renderGamePage(game) {
@@ -2479,8 +2495,10 @@ function renderDataDrawer() {
           <div class="section">
             <div class="section-head">
               <div class="section-title">${icon('edit')}简介<span class="required-star" title="必填">*</span></div>
-              <button class="btn btn-soft btn-sm drawer-ai-inline" type="button" data-action="enrich" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="AI 补全会覆盖名称 / 原名 / 发行年份 / 会社 / 简介 / 标签">${icon(aiBusy ? 'refresh' : 'sparkles', aiBusy ? 'spin' : '')}${aiBusy ? '补全中…' : 'AI 补全资料'}</button>
-              ${missingFields.length ? `<button class="btn btn-ghost btn-sm drawer-ai-inline" type="button" data-action="enrich-missing" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="只补全缺少的资料，不覆盖已有内容">${icon('plus')}AI 补缺</button>` : ''}
+              <div class="drawer-ai-actions">
+                ${missingFields.length ? `<button class="btn btn-ghost btn-sm drawer-ai-inline" type="button" data-action="enrich-missing" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="只补全缺少的资料，不覆盖已有内容">${icon('plus')}AI 补缺</button>` : ''}
+                <button class="btn btn-soft btn-sm drawer-ai-inline" type="button" data-action="enrich" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="AI 补全会覆盖名称 / 原名 / 发行年份 / 会社 / 简介 / 标签">${icon(aiBusy ? 'refresh' : 'sparkles', aiBusy ? 'spin' : '')}${aiBusy ? '补全中…' : 'AI 补全资料'}</button>
+              </div>
             </div>
             <div class="field">
               <textarea class="textarea" data-field="description" maxlength="2000" placeholder="写一句简介，或让 DeepSeek 根据文件夹内容补全…">${esc(draft.description)}</textarea>
@@ -2882,7 +2900,7 @@ async function batchEnrichMissing() {
         failed++;
       }
       state.batchEnrich.done++;
-      renderChrome();
+      syncBatchEnrichButton();
     }
   };
   await Promise.all(Array.from({ length: Math.min(3, targets.length) }, () => worker()));
