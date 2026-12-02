@@ -4202,3 +4202,12 @@ html[data-theme="light"] .tb-win-close { color: #3e3746; }
 .tb-win .tb-restore-glyph { display: none; }
 body.window-maximized .tb-win-max .tb-maximize-glyph { display: none; }
 body.window-maximized .tb-win-max .tb-restore-glyph { display: block; }
+/* DSH-sized sidebar control and native caption button alignment. */
+html.desktop-shell .desktop-titlebar { padding-left: 10px; }
+html.desktop-shell .tb-sidebar {
+  width: 38px;
+  height: 34px;
+  border-radius: 9px;
+}
+html.desktop-shell .tb-sidebar svg { width: 20px; height: 20px; stroke-width: 1.55; }
+html.desktop-shell .tb-menu-trigger { height: 34px; min-width: 50px; }

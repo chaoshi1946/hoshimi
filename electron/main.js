@@ -176,8 +176,8 @@ function stopServer() {
   serverProcess = null;
 }
 
-function themeColors(_light) {
-  return { color: '#00000000', symbolColor: '#00000000' };
+function themeColors(light) {
+  return { color: '#00000000', symbolColor: light ? '#3e3746' : '#eef0f8' };
 }
 
 function storedThemeLight() {
