@@ -97,6 +97,7 @@ internal sealed class LauncherForm : Form
     private WebView2? _webView;
     private int _port;
     private bool _isFullscreen = false;
+    private bool _isCustomMaximized = false;
     private bool _lightTheme;
     private Rectangle _windowedBounds = new Rectangle(0, 0, 1500, 900);
     private Panel? _titleBar;
@@ -146,7 +147,7 @@ internal sealed class LauncherForm : Form
         {
             UpdateWindowChrome();
             LayoutResizeGrips();
-            bool wantsPaddingZero = WindowState == FormWindowState.Maximized;
+            bool wantsPaddingZero = IsMaximizedState;
             if ((Padding.Left != 0) == wantsPaddingZero) ApplyWindowChromeState();
         };
 
@@ -423,7 +424,7 @@ internal sealed class LauncherForm : Form
     {
         int width = ClientSize.Width;
         int height = ClientSize.Height;
-        bool visible = WindowState == FormWindowState.Normal;
+        bool visible = !IsMaximizedState && WindowState == FormWindowState.Normal;
         if (_leftResizeGrip != null)
         {
             _leftResizeGrip.Bounds = new Rectangle(0, 0, 5, height);
@@ -479,10 +480,7 @@ internal sealed class LauncherForm : Form
 
         if (point.Y <= work.Top + threshold)
         {
-            _windowedBounds = Bounds;
-            MaximizedBounds = screen.WorkingArea;
-            WindowState = FormWindowState.Maximized;
-            ApplyWindowChromeState();
+            MaximizeToWorkArea(screen);
             return;
         }
         if (point.X <= work.Left + threshold)
@@ -496,29 +494,47 @@ internal sealed class LauncherForm : Form
         }
     }
 
-    private void ToggleMaximize()
+    private void MaximizeToWorkArea(Screen? screen = null)
     {
-        if (WindowState == FormWindowState.Maximized)
+        if (_isCustomMaximized || WindowState == FormWindowState.Maximized) return;
+        _windowedBounds = Bounds;
+        screen ??= Screen.FromRectangle(Bounds) ?? Screen.PrimaryScreen!;
+        WindowState = FormWindowState.Normal;
+        Bounds = screen.WorkingArea;
+        _isCustomMaximized = true;
+        ApplyWindowChromeState();
+    }
+
+    private void RestoreFromMaximize()
+    {
+        if (_isCustomMaximized)
         {
-            WindowState = FormWindowState.Normal;
+            _isCustomMaximized = false;
             if (_windowedBounds.Width > 0 && _windowedBounds.Height > 0)
                 Bounds = _windowedBounds;
         }
-        else
+        else if (WindowState == FormWindowState.Maximized)
         {
-            _windowedBounds = Bounds;
-            Screen screen = Screen.FromControl(this) ?? Screen.PrimaryScreen!;
-            MaximizedBounds = screen.WorkingArea;
-            WindowState = FormWindowState.Maximized;
+            WindowState = FormWindowState.Normal;
         }
         ApplyWindowChromeState();
     }
+
+    private void ToggleMaximize()
+    {
+        if (_isCustomMaximized || WindowState == FormWindowState.Maximized)
+            RestoreFromMaximize();
+        else
+            MaximizeToWorkArea();
+    }
+
+    private bool IsMaximizedState => _isCustomMaximized || WindowState == FormWindowState.Maximized;
 
     private void ApplyWindowChromeState()
     {
         try
         {
-            Padding = WindowState == FormWindowState.Maximized ? new Padding(0) : new Padding(1);
+            Padding = IsMaximizedState ? new Padding(0) : new Padding(1);
             ApplyDwmTheme(_lightTheme);
         }
         catch { }
@@ -529,7 +545,7 @@ internal sealed class LauncherForm : Form
     private void UpdateWindowChrome()
     {
         if (_maximizeButton == null) return;
-        bool maximized = WindowState == FormWindowState.Maximized;
+        bool maximized = IsMaximizedState;
         _maximizeButton.Text = maximized ? "\uE923" : "\uE922";
         _maximizeButton.AccessibleName = maximized ? "还原" : "最大化";
     }
@@ -645,7 +661,7 @@ internal sealed class LauncherForm : Form
         {
             BackColor = background;
             ForeColor = foreground;
-            Padding = WindowState == FormWindowState.Maximized ? new Padding(0) : new Padding(1);
+            Padding = IsMaximizedState ? new Padding(0) : new Padding(1);
             if (_webView != null) _webView.DefaultBackgroundColor = background;
             if (_titleBar != null) _titleBar.BackColor = background;
             foreach (Panel? grip in new[] { _leftResizeGrip, _rightResizeGrip, _bottomResizeGrip })
@@ -701,11 +717,11 @@ internal sealed class LauncherForm : Form
             DwmSetWindowAttribute(Handle, 35, ref caption, sizeof(int)); // DWMWA_CAPTION_COLOR
             int text = light ? 0x0033242B : 0x00F8F0EE; // COLORREF
             DwmSetWindowAttribute(Handle, 36, ref text, sizeof(int)); // DWMWA_TEXT_COLOR
-            int border = WindowState == FormWindowState.Maximized
+            int border = IsMaximizedState
                 ? unchecked((int)0xFFFFFFFE) // DWMWA_COLOR_NONE: no outer border when maximized
                 : light ? 0x00C2D0D8 : 0x00232838; // COLORREF
             DwmSetWindowAttribute(Handle, 34, ref border, sizeof(int)); // DWMWA_BORDER_COLOR
-            int corners = WindowState == FormWindowState.Maximized ? 1 : 2; // DONOTROUND / ROUND
+            int corners = IsMaximizedState ? 1 : 2; // DONOTROUND / ROUND
             DwmSetWindowAttribute(Handle, 33, ref corners, sizeof(int)); // DWMWA_WINDOW_CORNER_PREFERENCE
 
             SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0,
