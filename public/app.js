@@ -2774,6 +2774,39 @@ async function deleteGame(id) {
   }
 }
 
+function updateFavoriteUi(game) {
+  const id = String(game.id);
+  const favorite = !!game.favorite;
+  const label = favorite ? '取消收藏' : '收藏';
+  document.querySelectorAll('[data-action="toggle-fav"]').forEach(button => {
+    if (String(button.dataset.id) !== id) return;
+    button.classList.toggle('on', favorite);
+    button.setAttribute('aria-label', label);
+    button.setAttribute('aria-pressed', String(favorite));
+    button.title = label;
+    const iconOnly = button.classList.contains('fav-btn') || button.classList.contains('gps-vault-fav');
+    button.innerHTML = icon(favorite ? 'star-fill' : 'star')
+      + (iconOnly ? '' : (favorite ? '已收藏' : '收藏'));
+  });
+  document.querySelectorAll('.fact-row, .gps-official-detail').forEach(row => {
+    const key = row.querySelector('span');
+    if (!key || key.textContent.trim() !== '收藏') return;
+    const value = row.querySelector('b');
+    if (value) value.textContent = favorite ? '已收藏' : '未收藏';
+  });
+}
+
+function removeUnfavoritedCard(id) {
+  document.querySelectorAll('.game-card, .game-row').forEach(card => {
+    if (String(card.dataset.id) !== String(id)) return;
+    card.classList.add('is-unfavoriting');
+    setTimeout(() => card.remove(), 180);
+  });
+  setTimeout(() => {
+    if (!document.querySelector('.game-card, .game-row')) renderView();
+  }, 220);
+}
+
 async function toggleFavorite(id) {
   const game = state.games.find(g => g.id === id);
   if (!game) return;
@@ -2782,8 +2815,12 @@ async function toggleFavorite(id) {
     const index = state.games.findIndex(g => g.id === id);
     if (index >= 0) state.games[index] = result.game;
     if (result.collections) state.collections = result.collections.folders;
+    updateFavoriteUi(result.game);
     renderChrome();
-    renderView();
+    if (state.tab === 'favorites' && !result.game.favorite) {
+      removeUnfavoritedCard(id);
+      updatePageCount(Math.max(0, getFiltered().length));
+    }
     toast(result.game.favorite ? '已加入「我的收藏」' : '已取消收藏', 'success');
   } catch (err) {
     toast(err.message, 'error');

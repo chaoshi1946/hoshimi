@@ -4260,3 +4260,10 @@ body.sidebar-collapsed .version {
 body.sidebar-collapsed .version-full { display: none; }
 body.sidebar-collapsed .version-short { display: inline; }
 .version-short { display: none; }
+.game-card.is-unfavoriting,
+.game-row.is-unfavoriting {
+  opacity: 0;
+  transform: scale(0.985);
+  pointer-events: none;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
