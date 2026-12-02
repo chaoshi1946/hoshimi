@@ -24,8 +24,7 @@ function game(folder) {
     tags: [],
     companies: [],
     entry: null,
-    edition: '',
-    userEdited: { name: false, description: false, tags: false, entry: false, releaseYear: false, companies: false, edition: false },
+    userEdited: { name: false, description: false, tags: false, entry: false, releaseYear: false, companies: false },
     favorite: false,
     args: '',
     runAsAdmin: false,
@@ -43,7 +42,6 @@ test('patch applies editable fields and editor flags', () => {
     releaseYear: '2019',
     tags: [' one ', '', 2, ' two '],
     companies: [' AliceSoft ', '', ' Eushully ', 3],
-    edition: ' 重制版 ',
   });
   assert.equal(value.name, 'New Name');
   assert.equal(value.description, 'Desc');
@@ -51,13 +49,11 @@ test('patch applies editable fields and editor flags', () => {
   assert.equal(value.releaseYear, 2019);
   assert.deepEqual(value.tags, ['one', 'two']);
   assert.deepEqual(value.companies, ['AliceSoft', 'Eushully']);
-  assert.equal(value.edition, '重制版');
   assert.equal(value.userEdited.name, true);
   assert.equal(value.userEdited.description, true);
   assert.equal(value.userEdited.tags, true);
   assert.equal(value.userEdited.releaseYear, true);
   assert.equal(value.userEdited.companies, true);
-  assert.equal(value.userEdited.edition, true);
   assert.equal(result.favoriteChanged, false);
   fs.rmSync(folder, { recursive: true, force: true });
 });

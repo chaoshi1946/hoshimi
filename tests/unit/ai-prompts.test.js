@@ -53,7 +53,6 @@ test('applyAiResults respects user edits, low confidence, and sources', () => {
           description: 'Description',
           releaseYear: 2019,
           companies: ['AliceSoft', 'AliceSoft', 'Eushully'],
-          edition: '重制版',
           tags: ['tag', 'tag', 'second'],
           confidence: 0.8,
           matched: true,
@@ -70,7 +69,6 @@ test('applyAiResults respects user edits, low confidence, and sources', () => {
   assert.equal(target.description, 'Description');
   assert.equal(target.releaseYear, 2019);
   assert.deepEqual(target.companies, ['AliceSoft']);
-  assert.equal(target.edition, '重制版');
   assert.deepEqual(target.tags, ['tag', 'second']);
   assert.equal(target.ai.at, 10);
   assert.equal(target.ai.confidence, 0.8);
@@ -101,6 +99,42 @@ test('applyAiResults respects user edits, low confidence, and sources', () => {
     [low],
   );
   assert.equal(low.name, 'Game');
+});
+
+test('applyAiResults fillMissing only fills empty fields', () => {
+  const target = game({
+    name: 'Existing Name',
+    description: 'Existing description',
+    originalTitle: 'Existing original',
+    releaseYear: 2018,
+    tags: ['existing'],
+    companies: [],
+  });
+  target.userEdited = { name: true, description: true, tags: true, releaseYear: true, companies: true };
+  applyAiResults(
+    {
+      games: [{
+        folder: 'Game',
+        name: 'New Name',
+        description: 'New description',
+        originalTitle: 'New original',
+        releaseYear: 2024,
+        tags: ['new'],
+        companies: ['新会社'],
+        confidence: 0.9,
+        matched: true,
+      }],
+    },
+    [target],
+    [],
+    { fillMissing: true, now: () => 10 },
+  );
+  assert.equal(target.name, 'Existing Name');
+  assert.equal(target.description, 'Existing description');
+  assert.equal(target.originalTitle, 'Existing original');
+  assert.equal(target.releaseYear, 2018);
+  assert.deepEqual(target.tags, ['existing']);
+  assert.deepEqual(target.companies, ['新会社']);
 });
 
 test('applyVndbFallback uses a high scoring VNDB entry', () => {

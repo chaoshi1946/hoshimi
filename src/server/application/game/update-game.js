@@ -28,10 +28,6 @@ function applyGamePatch(game, body) {
       .slice(0, 12);
     game.userEdited.companies = true;
   }
-  if (body.edition !== undefined) {
-    game.edition = String(body.edition || '').trim().slice(0, 40);
-    game.userEdited.edition = true;
-  }
   if (body.releaseYear !== undefined) {
     const raw = body.releaseYear;
     if (raw === null || raw === '') {

@@ -4383,22 +4383,3 @@ html[data-theme="light"] .gps-vault-repair.warn { color: #a45f18; }
 @media (max-width: 760px) {
   .drawer-meta-grid { grid-template-columns: 1fr; }
 }
-.drawer-edition-field { grid-column: 1 / -1; }
-.gps-vault-edition {
-  display: inline-flex;
-  align-items: center;
-  margin-top: 10px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(196, 181, 253, 0.28);
-  background: rgba(196, 181, 253, 0.1);
-  color: #ded3ff;
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-}
-html[data-theme="light"] .gps-vault-edition {
-  border-color: rgba(110, 86, 198, 0.22);
-  background: rgba(110, 86, 198, 0.08);
-  color: #5b4b86;
-}

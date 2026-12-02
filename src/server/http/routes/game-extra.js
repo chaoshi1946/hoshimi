@@ -265,7 +265,10 @@ async function handleGameExtraRoutes({
       throw new AppError('还没有配置 DeepSeek API Key，请先在设置中填写', 400, 'NO_API_KEY');
     }
     const body = await readBody(req);
-    const applied = await enrichGames([game], null, { force: !!body.force });
+    const applied = await enrichGames([game], null, {
+      force: !!body.force,
+      fillMissing: !!body.fillMissing,
+    });
     if (!applied) throw new AppError('AI 没有返回可用的补全内容', 502, 'AI_EMPTY');
     saveGames();
     sendJson(res, 200, { ok: true, game: publicGame(game) });

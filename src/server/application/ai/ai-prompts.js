@@ -32,13 +32,13 @@ function aiMessages(context, evidence) {
 3. originalTitle：优先使用日文原名（alttitle / japaneseTitle / titles 里 ja/main 的标题）；没有日文原名则用英文官方名。
 3.1 releaseYear：作品首次正式发行的年份，四位数字，例如 2019；只填年份，不要月份。优先使用 VNDB 的 released 或官方资料；不要使用汉化版、移植版、重制版的发行年份；不能确定时填 null，不要猜。
 3.2 companies：只填最主要的 1 个会社 / 开发商；证据里有多个会社时只取主会社，不要全部列出；不能确定时填空数组 []，不要猜。
-3.3 edition：判断当前这条记录对应的是不是重置 / 重制 / 复刻 / HD / 完全版 / 移植 / 合集等非初始版本。只有标题、文件夹名、README 或证据明确标出版本差异时，才填简短的版本名（例如 "重置版"、"重制版"、"HD 重制版"、"完全版"、"移植版"）；优先沿用资料原文。看不出来、或不能确认是否为非初始版本时填空字符串 ""，绝不根据年份、画面或标题相似度猜测。明确是重置 / 重制时必须标注，不能当作普通初版。
+3.3 版本与标题：如果能从标题、文件夹名、README 或证据明确确认当前是重置 / 重制 / 复刻 / HD / FHD / 完全版 / 移植 / 合集等非初始版本，要把版本标记作为 name 的一部分，例如「纯白交响曲 FHD 重置版」；不要把普通版和重置版混成同名。无法确认版本差异时不要添加版本后缀，也不要猜。发行年份仍填作品最初正式发行年份，不把版本年份混进去。
 4. description：4-6 句中文，260-380 字，不得少于 240 字；先写题材 / 设定，再写玩法 / 结构 / 看点，最后可加一句氛围；不剧透，不写“本作是一款……”这类套话，不编造证据和 readme 里没有的内容。资料不足时宁可留空，也不要用空话凑字数。
 5. tags：4-12 个具体中文标签（如 心理恐怖、推理、女装、FD），最多 12 个；不要 galgame、视觉小说、ADV 这类泛标签。标签多了要自然换行，不要挤向右侧。
 6. matchScore 是程序计算的匹配分，只能参考，不能代替你核对标题。
 7. 如果网络证据不足以确认，但你能仅凭文件夹名 / exe 名 / README 确定这是哪部作品，允许使用已有知识：confidence 0.5-0.75，matched 可以为 false，evidence 写 ["模型知识"]；description 仍要克制，不编造细节。只有在完全不确定、或上下文与证据明显对不上时才留空：name 用文件夹的干净名称，description 用空字符串，confidence 不高于 0.2，matched 为 false；宁可留空也不要猜。
 8. 只输出 JSON，格式：
-{"games":[{"folder":"文件夹名","name":"","originalTitle":"","companies":[],"edition":"","releaseYear":null,"description":"","tags":[],"confidence":0.0,"matched":false,"evidence":[]}]}
+{"games":[{"folder":"文件夹名","name":"","originalTitle":"","companies":[],"releaseYear":null,"description":"","tags":[],"confidence":0.0,"matched":false,"evidence":[]}]}
    其中 evidence 填实际采用来源的简短标签（如 "VNDB v50283"）。
 
 上下文：
@@ -74,14 +74,14 @@ function knowledgeMessages(context) {
 其他：
 - releaseYear：作品首次正式发行的年份，四位数字；优先官方 / VNDB 的 released；不确定填 null，不要用汉化版或移植版年份。
 - companies：只填最主要的 1 个会社 / 开发商；不确定或没有找到时填空数组 []，不要猜。
-- edition：只有在明确是重置 / 重制 / 复刻 / HD / 完全版 / 移植 / 合集等非初始版本时填写；看不出来就留空，不要猜。
+- 版本：只有明确是重置 / 重制 / 复刻 / HD / FHD / 完全版 / 移植 / 合集等非初始版本时，才把版本标记写进 name；看不出来就留空，不要猜。
 - description：4-6 句中文，260-380 字，不得少于 240 字；先写题材 / 设定，再写玩法 / 结构 / 看点，不剧透，不编造。资料不足时宁可留空，也不要用空话凑字数。
 - tags：4-12 个具体中文标签，最多 12 个。
 - 如果只是猜测或完全不确定：name 用文件夹干净名称，description 空，confidence 不高于 0.2，matched 为 false。
 - 如果使用了已有知识填写，evidence 填 ["模型知识"]。
 
 只输出 JSON：
-{"games":[{"folder":"文件夹名","name":"","originalTitle":"","companies":[],"edition":"","releaseYear":null,"description":"","tags":[],"confidence":0.0,"matched":false,"evidence":[]}]}
+{"games":[{"folder":"文件夹名","name":"","originalTitle":"","companies":[],"releaseYear":null,"description":"","tags":[],"confidence":0.0,"matched":false,"evidence":[]}]}
 
 上下文：
 ${JSON.stringify(context, null, 2)}`;
@@ -148,7 +148,7 @@ function applyAiResults(
   parsed,
   batch,
   sourceLabels = [],
-  { force = false, model = '', now = Date.now } = {},
+  { force = false, fillMissing = false, model = '', now = Date.now } = {},
 ) {
   const list = Array.isArray(parsed)
     ? parsed
@@ -173,27 +173,27 @@ function applyAiResults(
     const confidence = Number(item.confidence);
     const lowConfidence = item.matched === false && (!Number.isFinite(confidence) || confidence < 0.35);
     if (lowConfidence) continue;
-    if (name && (force || !game.userEdited.name)) game.name = name;
-    if (description && (force || !game.userEdited.description)) game.description = description;
-    if (item.originalTitle) game.originalTitle = cleanAiText(item.originalTitle, 120);
+    if (name && !fillMissing && (force || !game.userEdited.name)) game.name = name;
+    if (description && (force || (fillMissing ? !String(game.description || '').trim() : !game.userEdited.description))) {
+      game.description = description;
+    }
+    if (item.originalTitle && (!fillMissing || !String(game.originalTitle || '').trim())) {
+      game.originalTitle = cleanAiText(item.originalTitle, 120);
+    }
     const releaseYear = normalizeReleaseYear(item.releaseYear);
-    if (releaseYear && (force || !game.userEdited.releaseYear)) {
+    if (releaseYear && (force || !game.userEdited.releaseYear) && (!fillMissing || !game.releaseYear)) {
       game.releaseYear = releaseYear;
     }
-    if (Array.isArray(item.companies) && item.companies.length && (force || !game.userEdited.companies)) {
+    if (Array.isArray(item.companies) && item.companies.length && (fillMissing || force || !game.userEdited.companies)
+      && (!fillMissing || !Array.isArray(game.companies) || !game.companies.length)) {
       const primary = item.companies
         .filter((company) => typeof company === 'string')
         .map((company) => cleanAiText(company, 60))
         .find((company) => company && !/^(未知|无|没有|none|unknown|n\/a|—|-|\?)$/i.test(company));
       if (primary) game.companies = [primary];
     }
-    if (item.edition && (force || !game.userEdited.edition)) {
-      const edition = cleanAiText(item.edition, 40);
-      if (edition && !/^(初版|原版|原始版|初始版|普通版|通常版|unknown|none|—|-|\?)$/i.test(edition)) {
-        game.edition = edition;
-      }
-    }
-    if (Array.isArray(item.tags) && (force || !game.userEdited.tags) && item.tags.length) {
+    if (Array.isArray(item.tags) && (force || !game.userEdited.tags) && item.tags.length
+      && (!fillMissing || !Array.isArray(game.tags) || !game.tags.length)) {
       game.tags = [...new Set(item.tags
         .filter((tag) => typeof tag === 'string')
         .map((tag) => cleanAiText(tag, 14))

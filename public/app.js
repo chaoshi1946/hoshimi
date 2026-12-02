@@ -93,7 +93,8 @@ const state = {
   dismissedScanId: null,
   heroTimer: null,
   detailTimer: null,
-  busy: { save: false, enrich: false, cover: false, coverSearch: false, coverUpload: false, launch: null },
+  busy: { save: false, enrich: false, batchEnrich: false, cover: false, coverSearch: false, coverUpload: false, launch: null },
+  batchEnrich: null,
   booted: false
 };
 
@@ -596,6 +597,24 @@ function renderChrome() {
   if (acquireCount) acquireCount.textContent = counts.acquisition;
   $$('.nav-item').forEach(item => item.classList.toggle('active', item.dataset.tab === state.tab));
 
+  const batchBtn = $('#batchEnrichBtn');
+  if (batchBtn) {
+    const missingTargets = state.games.filter(metadataIncomplete);
+    batchBtn.style.display = state.tab === 'missing' ? '' : 'none';
+    batchBtn.disabled = !missingTargets.length
+      || !!state.busy.batchEnrich
+      || !(state.settings.deepseek && state.settings.deepseek.hasKey);
+    const label = $('#batchEnrichLabel');
+    if (label) {
+      label.textContent = state.busy.batchEnrich && state.batchEnrich
+        ? `补全中 ${state.batchEnrich.done}/${state.batchEnrich.total}`
+        : '批量补全';
+    }
+    batchBtn.title = !missingTargets.length
+      ? '没有缺信息游戏'
+      : (!(state.settings.deepseek && state.settings.deepseek.hasKey) ? '请先配置 DeepSeek API Key' : '只补全缺少的资料，不覆盖完整内容');
+  }
+
   const tab = TABS[state.tab] || TABS.all;
   $('#pageTitle').textContent = tab.title;
   $('#pageEyebrow').textContent = tab.eyebrow;
@@ -657,7 +676,6 @@ function getFiltered() {
         g.name,
         g.originalTitle,
         gameCompanies(g).join(' '),
-        g.edition || '',
         g.description,
         g.folderName,
         (g.tags || []).join(' '),
@@ -1792,7 +1810,6 @@ function renderGamePageArchive(game) {
             ${game.originalTitle
               ? `<div class="gps-vault-original">${esc(game.originalTitle)}${releaseYearMarkup(game.releaseYear)}</div>`
               : (game.releaseYear ? `<div class="gps-vault-original">${releaseYearMarkup(game.releaseYear)}</div>` : '')}
-            ${game.edition ? `<div class="gps-vault-edition">${esc(game.edition)}</div>` : ''}
             <div class="gps-vault-tags">${c.tags}</div>
           </div>
           <div class="gps-vault-command">
@@ -1822,7 +1839,6 @@ function renderGamePageArchive(game) {
           <div class="gps-vault-fields">
             <div><span>原名</span><b title="${esc(game.originalTitle || '')}">${esc(game.originalTitle || '—')}</b></div>
             <div><span>会社</span><b title="${esc(c.companies.join(' / '))}">${esc(c.companies.join(' / ') || '—')}</b></div>
-            <div><span>版本</span><b title="${esc(game.edition || '')}">${esc(game.edition || '—')}</b></div>
             <div><span>封面来源</span><b>${esc(c.coverCredit)}</b></div>
             <div><span>AI 来源</span><b title="${esc(c.aiSourcesTitle)}">${esc(c.descriptionSource)}</b></div>
             <div><span>AI 置信度</span><b>${esc(c.confidence)}</b></div>
@@ -2026,6 +2042,7 @@ function metadataMissingFields(game) {
   if (!String(game.description || '').trim()) missing.push('简介');
   if (!Array.isArray(game.tags) || !game.tags.some(tag => String(tag || '').trim())) missing.push('标签');
   if (!game.releaseYear) missing.push('发行年');
+  if (!gameCompanies(game).length) missing.push('会社');
   return missing;
 }
 
@@ -2210,7 +2227,6 @@ function makeDraft(game) {
     originalTitle: game.originalTitle || '',
     releaseYear: game.releaseYear ? String(game.releaseYear) : '',
     companiesText: gameCompanies(game).join(' / '),
-    edition: game.edition || '',
     description: game.description || '',
     tagsText: (game.tags || []).join(' / '),
     entry: game.entry || '',
@@ -2387,6 +2403,7 @@ function renderDataDrawer() {
   const aiBusy = state.busy.enrich;
   const saveBusy = state.busy.save;
   const hasKey = !!(state.settings.deepseek && state.settings.deepseek.hasKey);
+  const missingFields = metadataMissingFields(game);
   const canLaunch = !!draft.entry && selectedEntryExists && game.folderExists && !game.running;
 
   const entryRows = entryCandidates.length
@@ -2458,16 +2475,13 @@ function renderDataDrawer() {
               <label>会社</label>
               <input class="input" data-field="companiesText" value="${esc(draft.companiesText)}" maxlength="500" placeholder="多个会社用 / 或、分隔">
             </div>
-            <div class="field drawer-edition-field">
-              <label>版本</label>
-              <input class="input" data-field="edition" value="${esc(draft.edition)}" maxlength="40" placeholder="例如 重置版、重制版；无法确认就留空">
-            </div>
           </div>
 
           <div class="section">
             <div class="section-head">
               <div class="section-title">${icon('edit')}简介<span class="required-star" title="必填">*</span></div>
-              <button class="btn btn-soft btn-sm drawer-ai-inline" type="button" data-action="enrich" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="AI 补全会覆盖名称 / 原名 / 发行年份 / 会社 / 版本 / 简介 / 标签">${icon(aiBusy ? 'refresh' : 'sparkles', aiBusy ? 'spin' : '')}${aiBusy ? '补全中…' : 'AI 补全资料'}</button>
+              <button class="btn btn-soft btn-sm drawer-ai-inline" type="button" data-action="enrich" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="AI 补全会覆盖名称 / 原名 / 发行年份 / 会社 / 简介 / 标签">${icon(aiBusy ? 'refresh' : 'sparkles', aiBusy ? 'spin' : '')}${aiBusy ? '补全中…' : 'AI 补全资料'}</button>
+              ${missingFields.length ? `<button class="btn btn-ghost btn-sm drawer-ai-inline" type="button" data-action="enrich-missing" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="只补全缺少的资料，不覆盖已有内容">${icon('plus')}AI 补缺</button>` : ''}
             </div>
             <div class="field">
               <textarea class="textarea" data-field="description" maxlength="2000" placeholder="写一句简介，或让 DeepSeek 根据文件夹内容补全…">${esc(draft.description)}</textarea>
@@ -2684,7 +2698,6 @@ async function saveDrawer({ silent = false } = {}) {
         name: draft.name.trim(),
         originalTitle: draft.originalTitle.trim(),
         companies: parseTags(draft.companiesText),
-        edition: draft.edition.trim(),
         releaseYear: releaseYear ? Number(releaseYear) : null,
         description: draft.description.trim(),
         tags: parseTags(draft.tagsText),
@@ -2795,6 +2808,94 @@ async function enrichGame(id) {
     if (state.drawerId === id) renderDrawer();
     toast(err.message, 'error');
   }
+}
+
+async function enrichGameMissing(id) {
+  const game = state.games.find(g => g.id === id);
+  if (!game) return;
+  if (!metadataMissingFields(game).length) {
+    toast('这部游戏没有缺少的资料', 'info');
+    return;
+  }
+  if (!(state.settings.deepseek && state.settings.deepseek.hasKey)) {
+    toast('请先在设置中配置 DeepSeek API Key', 'warn');
+    return;
+  }
+  if (state.drawerId === id && state.dirty) {
+    const saved = await saveDrawer({ silent: true });
+    if (!saved) return;
+  }
+  if (state.busy.enrich) return;
+  state.busy.enrich = true;
+  if (state.drawerId === id) renderDrawer();
+  try {
+    const result = await api('/api/games/' + id + '/enrich', {
+      method: 'POST',
+      body: { fillMissing: true }
+    });
+    const index = state.games.findIndex(g => g.id === id);
+    if (index >= 0) state.games[index] = result.game;
+    if (state.drawerId === id) {
+      state.draft = makeDraft(result.game);
+      state.dirty = false;
+    }
+    state.busy.enrich = false;
+    renderChrome();
+    renderView();
+    if (state.drawerId === id) renderDrawer();
+    toast('AI 已补齐「' + result.game.name + '」缺少的资料', 'success');
+  } catch (err) {
+    state.busy.enrich = false;
+    if (state.drawerId === id) renderDrawer();
+    toast(err.message, 'error');
+  }
+}
+
+async function batchEnrichMissing() {
+  if (state.busy.batchEnrich) return;
+  if (!(state.settings.deepseek && state.settings.deepseek.hasKey)) {
+    toast('请先在设置中配置 DeepSeek API Key', 'warn');
+    return;
+  }
+  const targets = state.games.filter(metadataIncomplete);
+  if (!targets.length) {
+    toast('没有缺信息的游戏', 'info');
+    return;
+  }
+  state.busy.batchEnrich = true;
+  state.batchEnrich = { done: 0, total: targets.length };
+  renderChrome();
+  let cursor = 0;
+  let ok = 0;
+  let failed = 0;
+  const worker = async () => {
+    while (cursor < targets.length) {
+      const game = targets[cursor++];
+      try {
+        const result = await api('/api/games/' + game.id + '/enrich', {
+          method: 'POST',
+          body: { fillMissing: true }
+        });
+        const index = state.games.findIndex(g => g.id === game.id);
+        if (index >= 0 && result.game) state.games[index] = result.game;
+        ok++;
+      } catch {
+        failed++;
+      }
+      state.batchEnrich.done++;
+      renderChrome();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, targets.length) }, () => worker()));
+  state.busy.batchEnrich = false;
+  state.batchEnrich = null;
+  await refreshState({ silent: true });
+  toast(
+    failed
+      ? `批量补全完成：成功 ${ok}，失败 ${failed}`
+      : `批量补全完成：已处理 ${ok} 部`,
+    failed ? 'info' : 'success'
+  );
 }
 
 async function redetectGame(id) {
@@ -4483,6 +4584,14 @@ async function handleAction(action, el, event) {
     case 'enrich':
       closeMenu();
       await enrichGame(el.dataset.id);
+      break;
+    case 'enrich-missing':
+      closeMenu();
+      await enrichGameMissing(el.dataset.id);
+      break;
+    case 'batch-enrich-missing':
+      closeMenu();
+      await batchEnrichMissing();
       break;
     case 'redetect':
       closeMenu();

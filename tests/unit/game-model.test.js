@@ -30,7 +30,6 @@ test('normalizeGame fills legacy defaults', () => {
     entry: false,
     releaseYear: false,
     companies: false,
-    edition: false,
   });
   assert.equal(game.releaseYear, null);
   assert.equal(game.coverPath, null);

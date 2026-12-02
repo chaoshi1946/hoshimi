@@ -64,7 +64,10 @@ async function enrichGames(
         temperature: 0.2,
       });
       const parsed = parseAiJson(content);
-      let appliedNow = applyAiResults(parsed, [game], labels, { force: !!options.force }) > 0;
+      let appliedNow = applyAiResults(parsed, [game], labels, {
+        force: !!options.force,
+        fillMissing: !!options.fillMissing,
+      }) > 0;
 
       if (!appliedNow) {
         if (job) job.log(`网络资料不足「${game.name}」，尝试根据已有知识识别…`, 'muted');
@@ -77,6 +80,7 @@ async function enrichGames(
           const parsedKnowledge = parseAiJson(knowledge);
           appliedNow = applyAiResults(parsedKnowledge, [game], ['模型知识'], {
             force: !!options.force,
+            fillMissing: !!options.fillMissing,
           }) > 0;
           if (appliedNow && game.ai) {
             game.ai.modelKnowledge = true;
@@ -89,7 +93,9 @@ async function enrichGames(
         }
       }
 
-      const fallbackChanged = applyVndbFallback(game, evidence, labels, appliedNow);
+      const fallbackChanged = options.fillMissing
+        ? false
+        : applyVndbFallback(game, evidence, labels, appliedNow);
       if (!game.coverPath || !isFile(game.coverPath)) {
         try {
           const found = await fetchOnlineCover(game, evidence, { force: false });
