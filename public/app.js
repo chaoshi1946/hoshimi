@@ -296,6 +296,106 @@ function initDesktopTitlebar() {
   });
 }
 
+function initOverlayScrollbar() {
+  if ($('#overlayScrollbar')) return;
+  const bar = document.createElement('div');
+  bar.id = 'overlayScrollbar';
+  bar.innerHTML = '<div id="overlayScrollbarThumb"></div>';
+  document.body.appendChild(bar);
+
+  bar.addEventListener('pointerdown', event => {
+    const host = overlayScrollHost;
+    if (!host) return;
+    const barRect = bar.getBoundingClientRect();
+    const thumb = $('#overlayScrollbarThumb');
+    const thumbHeight = thumb ? thumb.getBoundingClientRect().height : 26;
+    const trackTop = barRect.top + 2;
+    const trackHeight = Math.max(0, barRect.height - 4);
+    const maxOffset = Math.max(1, trackHeight - thumbHeight);
+    const maxScroll = Math.max(1, host.scrollHeight - host.clientHeight);
+    const scrollFromY = y => Math.max(0, Math.min(maxScroll, ((y - trackTop - thumbHeight / 2) / maxOffset) * maxScroll));
+    event.preventDefault();
+    bar.setPointerCapture?.(event.pointerId);
+    host.scrollTop = scrollFromY(event.clientY);
+    const onMove = moveEvent => { host.scrollTop = scrollFromY(moveEvent.clientY); };
+    const onUp = () => {
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+    };
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp, { once: true });
+  });
+
+  const schedule = () => {
+    if (overlayScrollbarRaf) return;
+    overlayScrollbarRaf = requestAnimationFrame(updateOverlayScrollbar);
+  };
+  document.addEventListener('scroll', schedule, true);
+  window.addEventListener('resize', schedule);
+  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+  schedule();
+}
+
+let overlayScrollbarRaf = null;
+let overlayScrollHost = null;
+
+function updateOverlayScrollbar() {
+  overlayScrollbarRaf = null;
+  document.querySelectorAll('.main, .gps-vault-page, .drawer-body, .settings-main-body, .modal-body')
+    .forEach(el => el.classList.add('scrollbar-host'));
+
+  const overflowing = el => el && el.scrollHeight > el.clientHeight + 2;
+  let host = null;
+  const modal = document.querySelector('.modal-layer.open');
+  if (modal) {
+    const body = modal.querySelector('.settings-main-body, .modal-body');
+    host = overflowing(body) ? body : null;
+  } else {
+    const drawer = document.querySelector('.drawer-layer.open .drawer-body');
+    if (drawer) {
+      host = overflowing(drawer) ? drawer : null;
+    } else {
+      const detail = document.querySelector('.main.page-detail .gps-vault-page');
+      if (overflowing(detail)) host = detail;
+      else {
+        const main = document.querySelector('.main');
+        if (overflowing(main)) host = main;
+      }
+    }
+  }
+
+  const bar = $('#overlayScrollbar');
+  const thumb = $('#overlayScrollbarThumb');
+  if (!bar || !thumb || !host) {
+    overlayScrollHost = null;
+    if (bar) bar.classList.remove('visible');
+    return;
+  }
+  overlayScrollHost = host;
+
+  const rect = host.getBoundingClientRect();
+  const trackTop = rect.top + 4;
+  const trackHeight = Math.max(0, rect.height - 8);
+  const trackLeft = Math.min(window.innerWidth - 8, rect.right - 8);
+  if (trackHeight < 20) {
+    bar.classList.remove('visible');
+    return;
+  }
+
+  const ratio = host.clientHeight / Math.max(1, host.scrollHeight);
+  const thumbHeight = Math.max(26, Math.min(trackHeight, trackHeight * ratio));
+  const maxScroll = host.scrollHeight - host.clientHeight;
+  const maxOffset = Math.max(0, trackHeight - thumbHeight);
+  const offset = maxScroll > 0 ? (host.scrollTop / maxScroll) * maxOffset : 0;
+
+  bar.style.left = trackLeft + 'px';
+  bar.style.top = trackTop + 'px';
+  bar.style.height = trackHeight + 'px';
+  thumb.style.height = thumbHeight + 'px';
+  thumb.style.transform = `translateY(${offset}px)`;
+  bar.classList.add('visible');
+}
+
 function init() {
   try {
     const params = new URLSearchParams(location.search);
@@ -312,6 +412,7 @@ function init() {
   } catch {}
   bindEvents();
   initDesktopTitlebar();
+  initOverlayScrollbar();
   boot();
 }
 

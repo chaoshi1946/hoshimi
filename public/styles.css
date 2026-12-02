@@ -4394,3 +4394,34 @@ html[data-theme="light"] .gps-vault-repair.warn { color: #a45f18; }
   flex-wrap: nowrap;
 }
 .drawer-ai-actions .btn { width: auto; justify-content: center; }
+
+/* Overlay scrollbar: visible, but never consumes layout width. */
+.scrollbar-host {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-host::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+#overlayScrollbar {
+  position: fixed;
+  z-index: 950;
+  width: 6px;
+  padding: 2px;
+  border-radius: 999px;
+  background: transparent;
+  pointer-events: none;
+  cursor: default;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+#overlayScrollbar.visible { opacity: 1; pointer-events: auto; }
+#overlayScrollbarThumb {
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(224, 224, 244, 0.26);
+  transition: height 0.08s linear;
+}
+html[data-theme="light"] #overlayScrollbarThumb { background: rgba(46, 37, 56, 0.24); }
