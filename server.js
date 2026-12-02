@@ -112,7 +112,7 @@ const { routeHost, probeDownloadRoute, resolveRouteCandidates, chooseDownloadRou
 const { createImageSearch, decodeHtmlEntities } = require('./src/server/infrastructure/images/image-search');
 const { findAria2, findSevenZip, isArchive } = require('./src/server/infrastructure/downloads/tools');
 const imageSearch = createImageSearch({ log: appendLog, friendlyError });
-const { downloadImage, bingImageSearch } = imageSearch;
+const { downloadImage } = imageSearch;
 const { currentDownloadLink, taskLog, updateDownloadAggregate } = require('./src/server/domain/downloads/model');
 const { createDeepSeekChat } = require('./src/server/infrastructure/ai/deepseek-client');
 const { enrichGames: runEnrichGames } = require('./src/server/application/ai/enrich-games');
@@ -896,7 +896,6 @@ const coverSearch = createCoverSearchService({
   decodeHtmlEntities,
   stripHtml,
   downloadImage,
-  bingImageSearch,
   tavilySearch,
   deepseekChat,
   parseAiJson,
