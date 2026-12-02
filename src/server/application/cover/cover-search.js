@@ -76,7 +76,8 @@ async function fetchPageCover(page, deadline) {
     for (const imageUrl of extractPageImageUrls(html, page.url).slice(0, 4)) {
       const remaining = deadline - Date.now();
       if (remaining < 700) break;
-      const image = await downloadImage(imageUrl, page.url, Math.min(3000, remaining));
+      const imageReferer = /(^|\.)vndb\.org$/i.test(coverHostOf(page.url)) ? 'https://vndb.org/' : page.url;
+      const image = await downloadImage(imageUrl, imageReferer, Math.min(3000, remaining));
       if (image && isPageCoverImage(image)) return { image, pageTitle, imageUrl };
     }
     return null;
@@ -247,6 +248,19 @@ async function collectTavilyCoverCandidates(game, evidence, { limit = 5 } = {}) 
 
   const title = game.name || game.originalTitle || game.folderName;
   const company = Array.isArray(game.companies) && game.companies[0] ? String(game.companies[0]) : '';
+  const aiSources = [
+    ...(Array.isArray(game.aiSources) ? game.aiSources : []),
+    ...(Array.isArray(game.ai?.sources) ? game.ai.sources : []),
+  ].map(String);
+  const vndbId = aiSources.map(source => (source.match(/VNDB\s+v?(\d+)/i) || [])[1]).find(Boolean);
+  if (vndbId) {
+    const vndbPage = { url: 'https://vndb.org/v' + vndbId, title: game.originalTitle || title, snippet: 'VNDB 官方条目', host: 'vndb.org' };
+    addPage(vndbPage.url, vndbPage.title, vndbPage.snippet);
+    if (candidates.length < limit) {
+      const vndbCover = await fetchPageCover(vndbPage, deadline);
+      if (vndbCover) addCandidate(vndbCover.image, 'VNDB', vndbPage.url);
+    }
+  }
   const baseQueries = buildCoverQueries(game, evidence, { cover: true });
   const queries = [
     ...baseQueries.slice(0, 4),
@@ -277,16 +291,6 @@ async function collectTavilyCoverCandidates(game, evidence, { limit = 5 } = {}) 
     }
   }
 
-  const fetchable = selected.filter(page => !extractSteamAppIds([{ url: page.url }]).length);
-  const pageResults = await Promise.all(fetchable.slice(0, 5).map(async page => {
-    const result = await fetchPageCover(page, deadline);
-    return result ? { ...result, page } : null;
-  }));
-  for (const result of pageResults) {
-    if (!result || candidates.length >= limit) continue;
-    addCandidate(result.image, coverHostOf(result.page.url) || '官方页面', result.page.url);
-  }
-
   if (candidates.length < limit) {
     const blockedImageHost = /(pinterest|pinimg|tiktok|youtube|ytimg|bilibili|weibo|facebook|instagram|twitter|twimg|reddit|discord|telegram)/i;
     const imageUrls = [...tavilyImageUrls]
@@ -306,6 +310,16 @@ async function collectTavilyCoverCandidates(game, evidence, { limit = 5 } = {}) 
       if (!image || candidates.length >= limit) continue;
       addCandidate(image, 'Tavily 图片 · ' + (coverHostOf(image.url) || '网络'), image.url);
     }
+  }
+
+  const fetchable = candidates.length >= limit ? [] : selected.filter(page => !extractSteamAppIds([{ url: page.url }]).length);
+  const pageResults = await Promise.all(fetchable.slice(0, 5).map(async page => {
+    const result = await fetchPageCover(page, deadline);
+    return result ? { ...result, page } : null;
+  }));
+  for (const result of pageResults) {
+    if (!result || candidates.length >= limit) continue;
+    addCandidate(result.image, coverHostOf(result.page.url) || '官方页面', result.page.url);
   }
 
   candidates.timedOut = Date.now() >= deadline;
