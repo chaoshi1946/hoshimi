@@ -1,6 +1,8 @@
 param(
   [string]$Output = "",
-  [switch]$NoZip
+  [switch]$NoZip,
+  [string]$Version = "3.1.0",
+  [string]$ZipName = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -34,8 +36,8 @@ $icon = Join-Path $root "hoshimi.ico"
 if (Test-Path $rcedit) {
   & $rcedit (Join-Path $Output "Hoshimi.exe") `
     --set-icon $icon `
-    --set-file-version "2.1.0.0" `
-    --set-product-version "2.1.0.0" `
+    --set-file-version "3.1.0.0" `
+    --set-product-version "3.1.0.0" `
     --set-version-string "ProductName" "Hoshimi" `
     --set-version-string "FileDescription" "Hoshimi - Galgame Library" `
     --set-version-string "CompanyName" "Hoshimi" `
@@ -65,7 +67,7 @@ Copy-Item -LiteralPath (Join-Path $root "hoshimi.ico") -Destination $Output -For
 
 $manifest = [ordered]@{
   name = "hoshimi-desktop"
-  version = "2.1.0"
+  version = $Version
   description = "Hoshimi Galgame Library"
   main = "electron/main.js"
 }
@@ -77,7 +79,8 @@ if (Test-Path $data) { Remove-Item -LiteralPath $data -Recurse -Force }
 
 Write-Output "Package directory: $Output"
 if (-not $NoZip) {
-  $zip = Join-Path (Split-Path $Output -Parent) "Hoshimi-Desktop.zip"
+  if (-not $ZipName) { $ZipName = "Hoshimi-$Version-Green.zip" }
+  $zip = Join-Path (Split-Path $Output -Parent) $ZipName
   if (Test-Path $zip) { Remove-Item -LiteralPath $zip -Force }
   Compress-Archive -Path (Join-Path $Output "*") -DestinationPath $zip -CompressionLevel Optimal
   Write-Output "Archive: $zip"
