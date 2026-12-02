@@ -10,7 +10,7 @@ const DEFAULT_ROOTS = [
   'C:\\Games',
 ];
 
-const DEFAULT_COVER_PROMPT = '只选择可靠 galgame 资料页、官网或公共游戏资料库（Wikipedia、IGDB、MobyGames、Giant Bomb、MyAnimeList、AniList、Metacritic）：VNDB、Steam、官方站点、萌娘百科、TouchGAL、Moyu、小黑盒、Bangumi、DLsite、Getchu。必须和游戏标题 / 原名 / 开发商匹配；只选标题图 / 包装图 / key visual 页面；拒绝截图、CG、壁纸、二手中古、拍卖、攻略和下载页。';
+const DEFAULT_COVER_PROMPT = '优先选择能直接提供游戏标题图 / 包装图 / key visual 的可靠页面：官方站点与官方商店（Steam、GOG、itch.io、PlayStation、Xbox、Nintendo、DLsite、Getchu）、Wikipedia / Wikimedia、SteamGridDB、TheGamesDB、LaunchBox、Backloggd、Bangumi、萌娘百科、VNDB、Moyu、小黑盒、2dfan、Cngal、Ymgal、4Gamer、Famitsu。适用于 galgame / 视觉小说，也适用于 PC、主机、独立、同人、手游等普通游戏。必须核对标题 / 原名 / 英文名 / 日文名 / 会社 / 发行年 / 平台；有明确版本标识时选当前版本；不要选截图、CG、插画、壁纸、攻略、下载、二手、拍卖、mod 和视频封面；优先能直接抓到 og:image 的页面。';
 
 const RECENT_PLAY_FILTERS = ['3d', '7d', '30d', '365d'];
 const DEFAULT_RECENT_PLAY_FILTER = '30d';
@@ -23,28 +23,36 @@ const DEFAULT_COVER_SOURCES = [
   'vndb.org',
   'steamstatic.com',
   'steampowered.com',
-  'steamcontent.com',
+  'steamgriddb.com',
+  'gog.com',
+  'itch.io',
+  'nintendo.com',
+  'playstation.com',
+  'xbox.com',
   'getchu.com',
   'dlsite.com',
   'dmm.com',
   'moegirl.org.cn',
   'bangumi.tv',
   'bgm.tv',
-  'touchgal.ink',
   'moyu.moe',
   'xiaoheihe.cn',
-  // Public game / anime databases for well-known titles.
+  'cngal.org',
+  'ymgal.games',
+  '2dfan.com',
+  'kungal.com',
+  '4gamer.net',
+  'famitsu.com',
   'wikipedia.org',
   'wikimedia.org',
   'myanimelist.net',
   'anilist.co',
-  'igdb.com',
-  'mobygames.com',
-  'giantbomb.com',
-  'metacritic.com',
-  'opencritic.com',
   'thegamesdb.net',
-  'fandom.com',
+  'launchbox-app.com',
+  'gamesdb.launchbox-app.com',
+  'backloggd.com',
+  'taptap.cn',
+  'indienova.com',
 ];
 
 function createDefaultSettings(defaultRoot) {

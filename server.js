@@ -275,10 +275,27 @@ function loadSettings() {
     deepseek: { ...DEFAULT_SETTINGS.deepseek, ...(raw.deepseek || {}) }
   };
   merged.coverSearchPrompt = String(merged.coverSearchPrompt || DEFAULT_COVER_PROMPT).slice(0, 500);
-  if (!merged.coverSearchPrompt || /\{title\}.*官方 封面 标题图/.test(merged.coverSearchPrompt)) {
+  if (!merged.coverSearchPrompt || /只选择可靠 galgame 资料页|TouchGAL、Moyu/.test(merged.coverSearchPrompt)) {
     merged.coverSearchPrompt = DEFAULT_COVER_PROMPT;
   }
-  merged.coverSources = normalizeCoverSources(merged.coverSources);
+  const retiredCoverSources = new Set([
+    'touchgal.ink',
+    'steamcontent.com',
+    'metacritic.com',
+    'opencritic.com',
+    'igdb.com',
+    'mobygames.com',
+    'giantbomb.com',
+    'gamefaqs.gamespot.com',
+    'wiki.gg',
+    'fandom.com',
+    'pcgamingwiki.com',
+    'gematsu.com',
+  ]);
+  merged.coverSources = normalizeCoverSources([
+    ...merged.coverSources.filter(source => !retiredCoverSources.has(source)),
+    ...DEFAULT_COVER_SOURCES,
+  ]);
   if (!merged.coverSources.length) merged.coverSources = [...DEFAULT_COVER_SOURCES];
   if (!isDirectory(merged.root)) {
     const fallback = defaultRoot();

@@ -284,20 +284,21 @@ async function collectTavilyCoverCandidates(game, evidence, { limit = 5 } = {}) 
     const clean = String(url || '').trim();
     if (!/^https?:\/\//i.test(clean) || pageUrls.has(clean)) return false;
     if (!isTrustedCoverHost(clean) && !isCoverContentHost(clean)
-      && !/(公式サイト|official site|官方网站)/i.test(String(title || ''))) return false;
+      && !/(公式サイト|official site|official website|官方网站|官网)/i.test(String(title || '') + ' ' + String(snippet || ''))) return false;
     pageUrls.add(clean);
     pages.push({ url: clean, title: String(title || ''), snippet: String(snippet || ''), host: coverHostOf(clean) });
     return true;
   };
 
   const title = game.name || game.originalTitle || game.folderName;
+  const company = Array.isArray(game.companies) && game.companies[0] ? String(game.companies[0]) : '';
   const queries = [
-    '"' + title + '" 官方 封面 标题图 key visual',
-    '"' + title + '" galgame 萌娘百科 TouchGAL Moyu 小黑盒 官网',
-    '"' + (game.originalTitle || title) + '" 公式サイト パッケージ'
-  ];
+    ...buildCoverQueries(game, evidence, { cover: true }),
+    `"${title}" ${company} game cover art`.trim(),
+    `"${title}" (site:steamgriddb.com OR site:thegamesdb.net OR site:launchbox-app.com OR site:wikipedia.org OR site:gog.com OR site:itch.io)`
+  ].filter(Boolean);
   const tavilyImageUrls = new Set();
-  for (const query of [...new Set(queries)].slice(0, 3)) {
+  for (const query of [...new Set(queries)].slice(0, 4)) {
     if (deadline - Date.now() < 2500) break;
     const results = await tavilySearch(query, { maxResults: 8, timeoutMs: Math.min(4000, deadline - Date.now()) });
     for (const result of results) addPage(result.url, result.title, result.content);
@@ -346,6 +347,30 @@ async function collectTavilyCoverCandidates(game, evidence, { limit = 5 } = {}) 
     }
   }
 
+  if (candidates.length < limit) {
+    const keys = imageRelevanceKeys(game, null);
+    const bingQueries = buildCoverQueries(game, evidence, { cover: true }).slice(0, 2);
+    for (const query of bingQueries) {
+      if (candidates.length >= limit || deadline - Date.now() < 2200) break;
+      const results = await bingImageSearch(query, {
+        timeoutMs: Math.min(3500, deadline - Date.now()),
+      });
+      for (const result of results.slice(0, 8)) {
+        if (candidates.length >= limit || deadline - Date.now() < 700) break;
+        if (!result?.url) continue;
+        const text = [result.title, result.url, result.referer].filter(Boolean).join(' ');
+        if (COVER_BAD_IMAGE.test(text)) continue;
+        if (keys.length && !isRelevantImage(result, keys)) continue;
+        const image = await downloadImage(result.url, result.referer || 'https://cn.bing.com/', Math.min(3500, deadline - Date.now()));
+        if (!image) continue;
+        const portrait = image.h >= image.w * 1.05;
+        const usable = isHighResTitleArt(image)
+          || (portrait ? image.w >= 500 && image.h >= 650 : image.w >= 800 && image.h >= 450);
+        if (usable) addCandidate(image, 'Bing 封面', result.referer || result.url);
+      }
+    }
+  }
+
   candidates.timedOut = Date.now() >= deadline;
   appendLog(`[cover-tavily] ${game.folderName} pages=${pages.length} selected=${selected.length} added=${candidates.length} duplicates=${candidates.duplicateCount} timedOut=${candidates.timedOut}`);
   return candidates;
@@ -378,7 +403,7 @@ async function collectPageCoverCandidates(game, evidence, { limit = 5 } = {}) {
     const clean = String(url || '').trim();
     if (!/^https?:\/\//i.test(clean) || pageUrls.has(clean)) return false;
     if (!isTrustedCoverHost(clean) && !isCoverContentHost(clean)
-      && !/(公式サイト|official site|官方网站)/i.test(String(title || ''))) return false;
+      && !/(公式サイト|official site|official website|官方网站|官网)/i.test(String(title || '') + ' ' + String(snippet || ''))) return false;
     pageUrls.add(clean);
     pages.push({ url: clean, title: String(title || ''), snippet: String(snippet || ''), host: coverHostOf(clean) });
     return true;

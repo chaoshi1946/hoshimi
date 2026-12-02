@@ -11,12 +11,33 @@ const COVER_CONTENT_HOSTS = [
   'moegirl.org.cn',
   'zh.moegirl.org.cn',
   'mzh.moegirl.org.cn',
-  'touchgal.ink',
   'moyu.moe',
   'xiaoheihe.cn',
   'www.xiaoheihe.cn',
   'bangumi.tv',
   'bgm.tv',
+  'wikipedia.org',
+  'wikimedia.org',
+  'steamgriddb.com',
+  'gog.com',
+  'itch.io',
+  'nintendo.com',
+  'playstation.com',
+  'xbox.com',
+  'thegamesdb.net',
+  'launchbox-app.com',
+  'gamesdb.launchbox-app.com',
+  'backloggd.com',
+  'myanimelist.net',
+  'anilist.co',
+  '4gamer.net',
+  'famitsu.com',
+  'cngal.org',
+  'ymgal.games',
+  '2dfan.com',
+  'kungal.com',
+  'taptap.cn',
+  'indienova.com',
 ];
 
 function coverHostOf(url) {
@@ -57,8 +78,8 @@ function isTrustedTitleArtResult(result, sources) {
 function isHighResTitleArt(image) {
   if (!image) return false;
   const portrait = image.h >= image.w * 1.05;
-  if (portrait) return image.w >= 800 && image.h >= 1000;
-  return image.w >= 1000 && image.h >= 650;
+  if (portrait) return image.w >= 600 && image.h >= 800;
+  return image.w >= 900 && image.h >= 500;
 }
 
 function extractSteamAppIds(results) {
@@ -106,10 +127,10 @@ function extractPageImageUrls(html, pageUrl) {
 }
 
 function isPageCoverImage(image) {
-  if (!image || image.w < 600 || image.h < 450) return false;
+  if (!image || image.w < 500 || image.h < 400) return false;
   const portrait = image.h >= image.w * 1.05;
-  if (portrait) return image.w >= 600 && image.h >= 800;
-  return image.w >= 1000 && image.h >= 560;
+  if (portrait) return image.w >= 500 && image.h >= 600;
+  return image.w >= 800 && image.h >= 450;
 }
 
 function deterministicCoverPages(game, pages, { sources, normalizeText }) {
@@ -147,21 +168,34 @@ function buildCoverQueries(game, evidence, { cover = false, normalizeText } = {}
     add(item.alttitle);
     add(item.title);
   }
+  const companies = Array.isArray(game.companies) ? game.companies.filter(Boolean) : [];
+  const company = companies[0] || '';
+  const year = game.releaseYear ? String(game.releaseYear) : '';
+  const extra = [company, year].filter(Boolean).join(' ');
   const queries = [];
   for (const title of titles.slice(0, 4)) {
+    const quoted = `"${title}"`;
     const cjk = /[\u3040-\u30ff\u4e00-\u9fff]/.test(title);
     if (cover) {
-      queries.push(cjk ? `"${title}" 游戏 封面` : `"${title}" official cover`);
+      if (cjk) {
+        queries.push(`${quoted} 游戏 封面`);
+        queries.push(`${quoted} 包装 封面 ${extra}`.trim());
+        queries.push(`${quoted} 公式サイト パッケージ`);
+      } else {
+        queries.push(`${quoted} game cover art`);
+        queries.push(`${quoted} box art ${extra}`.trim());
+        queries.push(`${quoted} official website key visual`);
+      }
     } else if (cjk) {
-      queries.push(`"${title}" 游戏 壁纸 高清`);
-      queries.push(`"${title}" key visual`);
+      queries.push(`${quoted} 游戏 壁纸 高清`);
+      queries.push(`${quoted} key visual`);
     } else {
-      queries.push(`"${title}" key visual wallpaper`);
-      queries.push(`"${title}" 壁纸 高清`);
+      queries.push(`${quoted} key visual wallpaper`);
+      queries.push(`${quoted} 壁纸 高清`);
     }
-    if (queries.length >= 4) break;
+    if (queries.length >= 6) break;
   }
-  return [...new Set(queries)].slice(0, 4);
+  return [...new Set(queries)].slice(0, 6);
 }
 
 function imageRelevanceKeys(game, evidence, normalizeText) {
