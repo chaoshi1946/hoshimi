@@ -29,6 +29,7 @@ function createDownloadEngine({
   chooseDownloadRoutes,
   startPinnedProxy,
   closeRouteProxy,
+  findGameConflicts,
 }) {
   let downloads = getDownloads();
   const downloadRuntimes = new Map();

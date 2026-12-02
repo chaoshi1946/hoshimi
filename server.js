@@ -609,6 +609,7 @@ const downloadEngine = createDownloadEngine({
   chooseDownloadRoutes,
   startPinnedProxy,
   closeRouteProxy,
+  findGameConflicts,
 });
 const { stopDownloadRuntime, pumpDownloads, createDownloadTask, resolveDownloadConflict } = downloadEngine;
 
