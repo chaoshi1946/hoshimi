@@ -56,6 +56,11 @@ foreach ($item in @("server.js", "src", "public", "tools", "hoshimi.ico")) {
   if (-not (Test-Path $source)) { throw "Missing required item: $item" }
   Copy-Item -LiteralPath $source -Destination $app -Recurse -Force
 }
+foreach ($tool in @("tools\7zip\7z.exe", "tools\7zip\7z.dll", "tools\aria2\aria2c.exe")) {
+  if (-not (Test-Path (Join-Path $app $tool))) {
+    throw "Bundled tool missing from package: $tool"
+  }
+}
 Copy-Item -LiteralPath (Join-Path $root "hoshimi.ico") -Destination $Output -Force
 
 $manifest = [ordered]@{

@@ -2,10 +2,12 @@
 
 const { AppError } = require('../../shared/errors');
 
+const DEFAULT_AI_CONCURRENCY = 4;
+
 async function enrichGames(
   list,
   job,
-  options,
+  options = {},
   {
     hasApiKey,
     buildAiContext,
@@ -29,9 +31,15 @@ async function enrichGames(
   if (!hasApiKey()) throw new AppError('还没有配置 DeepSeek API Key', 400, 'NO_API_KEY');
   let applied = 0;
   let lastError = null;
+  let stopped = false;
+  let cursor = 0;
+  const concurrency = Math.max(1, Math.min(8, Number(options.concurrency) || DEFAULT_AI_CONCURRENCY));
 
-  for (const game of list) {
-    if (job?.cancelled) break;
+  if (job && list.length > 1) {
+    job.log(`AI 补全并发 ${Math.min(concurrency, list.length)} 路`, 'muted');
+  }
+
+  async function enrichOne(game) {
     try {
       const context = buildAiContext(game);
       const evidence = await collectWebEvidence(game, context);
@@ -122,9 +130,23 @@ async function enrichGames(
         job.aiDone++;
         job.log(`AI 补全「${game.name}」失败：${message}`, 'error');
       }
-      if (error.status === 401 || error.code === 'NO_API_KEY') break;
+      if (error.status === 401 || error.code === 'NO_API_KEY') stopped = true;
     }
   }
+
+  async function worker() {
+    while (!stopped && !job?.cancelled) {
+      const game = list[cursor++];
+      if (!game) return;
+      await enrichOne(game);
+    }
+  }
+
+  const workers = Array.from(
+    { length: Math.min(concurrency, list.length) },
+    () => worker(),
+  );
+  await Promise.all(workers);
 
   if (!job && list.length === 1 && applied === 0) {
     throw lastError || new AppError(

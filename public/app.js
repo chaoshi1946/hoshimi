@@ -45,6 +45,7 @@ const TABS = {
 };
 
 const THEME_KEY = 'hoshimi-theme';
+const API_ONBOARDING_KEY = 'hoshimi:api-onboarding';
 
 const COVER_DEFAULT_PROMPT = '只选择可靠 galgame 资料页或官网：VNDB、Steam、官方站点、萌娘百科、TouchGAL、Moyu、小黑盒、Bangumi、DLsite、Getchu。必须和游戏标题 / 原名 / 开发商匹配；只选标题图 / 包装图 / key visual 页面；拒绝截图、CG、壁纸、二手中古、拍卖、攻略和下载页。';
 const COVER_DEFAULT_SOURCES = [
@@ -356,6 +357,7 @@ async function boot() {
       else bootEl.classList.add('hide');
     }
     applyHash();
+    maybeShowApiOnboarding();
     window.addEventListener('hashchange', applyHash);
     window.addEventListener('popstate', applyHash);
     setInterval(() => {
@@ -583,7 +585,7 @@ function renderChrome() {
     all: state.games.length,
     recent: state.games.filter(g => isRecentlyPlayed(g)).length,
     favorites: state.collections.length,
-    missing: state.games.filter(g => !g.folderExists || !g.entryExists).length,
+    missing: state.games.filter(needsRepair).length,
     acquisition: state.downloads.length
   };
   $('#countAll').textContent = counts.all;
@@ -646,7 +648,7 @@ function getFiltered() {
     } else {
       list = [];
     }
-  } else if (state.tab === 'missing') list = list.filter(g => !g.folderExists || !g.entryExists);
+  } else if (state.tab === 'missing') list = list.filter(needsRepair);
 
   const query = state.query.trim().toLowerCase();
   if (query) {
@@ -1562,7 +1564,7 @@ function renderGamePageEditorial(game) {
             <div class="game-fact-title">${icon('sparkles')}标签与状态</div>
             <div class="game-page-tags game-page-tags-left">${tags}</div>
             <div class="fact-row"><span>收藏</span><b>${game.favorite ? '已收藏' : '未收藏'}</b></div>
-            <div class="fact-row"><span>资料状态</span><b>${game.lowConfidence ? '待确认' : (game.folderExists ? '正常' : '路径失效')}</b></div>
+            <div class="fact-row"><span>资料状态</span><b>${!game.folderExists ? '路径失效' : (!game.entryExists ? '未设入口' : (metadataIncomplete(game) ? '待修复 · ' + metadataMissingFields(game).join(' / ') : '正常'))}</b></div>
           </div>
         </section>
 
@@ -2012,11 +2014,29 @@ function renderShelf(list) {
     </div>`;
 }
 
+function metadataMissingFields(game) {
+  const missing = [];
+  if (!String(game.description || '').trim()) missing.push('简介');
+  if (!Array.isArray(game.tags) || !game.tags.some(tag => String(tag || '').trim())) missing.push('标签');
+  if (!String(game.originalTitle || '').trim()) missing.push('原名');
+  if (!game.releaseYear) missing.push('发行年');
+  return missing;
+}
+
+function metadataIncomplete(game) {
+  return metadataMissingFields(game).length > 0;
+}
+
+function needsRepair(game) {
+  return !game.folderExists || !game.entryExists || metadataIncomplete(game);
+}
+
 function statusBadges(game, includeAi = false) {
   const out = [];
   if (game.running) out.push('<span class="badge badge-running"><i class="dot"></i>运行中</span>');
   if (!game.folderExists) out.push('<span class="badge badge-err"><i class="dot"></i>路径失效</span>');
   else if (!game.entryExists) out.push('<span class="badge badge-warn"><i class="dot"></i>未设入口</span>');
+  else if (metadataIncomplete(game)) out.push('<span class="badge badge-warn"><i class="dot"></i>待修复</span>');
   return out;
 }
 
@@ -3722,6 +3742,122 @@ async function findOnlineCover(gameId, { fromModal = false } = {}) {
 // 模态框 / 确认
 // ---------------------------------------------------------------------------
 
+function maybeShowApiOnboarding() {
+  const params = new URLSearchParams(location.search);
+  if (params.has('noboot') || params.get('static') === '1') return;
+  if (state.settings.deepseek?.hasKey) return;
+  try {
+    if (localStorage.getItem(API_ONBOARDING_KEY)) return;
+  } catch {}
+  if (state.modal) return;
+  const ds = state.settings.deepseek || {};
+  state.modal = {
+    type: 'onboarding',
+    data: {
+      key: '',
+      baseUrl: ds.baseUrl || 'https://api.deepseek.com',
+      model: ds.model || 'deepseek-chat',
+      saving: false,
+      error: ''
+    }
+  };
+  renderModal();
+}
+
+function renderApiOnboardingModal() {
+  const data = state.modal.data;
+  return `
+    <div class="modal-layer${state.modalOpen ? ' open' : ''}">
+      <div class="modal-backdrop" data-action="onboarding-skip"></div>
+      <div class="modal narrow onboarding-modal" role="dialog" aria-modal="true" aria-label="配置 AI 服务">
+        <div class="modal-head">
+          <div>
+            <div class="modal-eyebrow">FIRST RUN · AI SERVICE</div>
+            <h2 class="modal-title">让星见认识你的游戏</h2>
+            <div class="modal-sub">配置 DeepSeek 后，扫描新游戏时可以自动补全名称、原名、发行年、简介和标签。</div>
+          </div>
+          <button class="icon-btn modal-close" type="button" data-action="onboarding-skip" aria-label="稍后设置">${icon('x')}</button>
+        </div>
+        <div class="modal-body">
+          <div class="onboarding-hero">
+            <div class="onboarding-mark">${icon('sparkles')}</div>
+            <div>
+              <b>API Key 只保存在本机</b>
+              <p>不会上传到星见服务器；只在你启用 AI 补全时由本机直接请求 DeepSeek。</p>
+            </div>
+          </div>
+          <div class="field">
+            <label>DEEPSEEK API KEY</label>
+            <input class="input mono" type="password" data-onboarding-field="key" value="${esc(data.key)}"
+              placeholder="sk-…" autocomplete="off" spellcheck="false" autofocus>
+          </div>
+          <details class="onboarding-advanced">
+            <summary>高级设置（可选）</summary>
+            <div class="settings-grid">
+              <div class="field">
+                <label>BASE URL</label>
+                <input class="input mono" data-onboarding-field="baseUrl" value="${esc(data.baseUrl)}"
+                  placeholder="https://api.deepseek.com">
+              </div>
+              <div class="field">
+                <label>MODEL</label>
+                <input class="input mono" data-onboarding-field="model" value="${esc(data.model)}"
+                  placeholder="deepseek-chat">
+              </div>
+            </div>
+          </details>
+          ${data.error ? `<div class="onboarding-error">${esc(data.error)}</div>` : ''}
+          <div class="settings-note">也可以先跳过，之后在「设置 → AI 服务」里配置。跳过不会影响启动、扫描和游戏启动。</div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" type="button" data-action="onboarding-skip">稍后设置</button>
+          <button class="btn btn-primary" type="button" data-action="onboarding-save" ${data.saving ? 'disabled' : ''}>
+            ${icon(data.saving ? 'refresh' : 'check', data.saving ? 'spin' : '')}${data.saving ? '保存中…' : '保存并继续'}
+          </button>
+        </div>
+      </div>
+    </div>`;
+}
+
+async function saveApiOnboarding() {
+  const data = state.modal && state.modal.type === 'onboarding' ? state.modal.data : null;
+  if (!data || data.saving) return;
+  const key = String(data.key || '').trim();
+  if (!key) {
+    data.error = '请填写 DeepSeek API Key，或选择「稍后设置」。';
+    renderModal();
+    return;
+  }
+  data.saving = true;
+  data.error = '';
+  renderModal();
+  try {
+    const result = await api('/api/settings', {
+      method: 'POST',
+      body: {
+        deepseek: { apiKey: key, baseUrl: data.baseUrl, model: data.model },
+        autoEnrich: true
+      }
+    });
+    if (result.settings) state.settings = result.settings;
+    try { localStorage.setItem(API_ONBOARDING_KEY, 'done'); } catch {}
+    closeModal();
+    renderChrome();
+    renderView();
+    toast('API 已配置，可以开始扫描游戏库', 'success');
+  } catch (err) {
+    data.saving = false;
+    data.error = err.message;
+    renderModal();
+  }
+}
+
+function skipApiOnboarding() {
+  try { localStorage.setItem(API_ONBOARDING_KEY, 'done'); } catch {}
+  closeModal();
+  toast('已跳过，可随时在设置里配置 AI', 'info');
+}
+
 function renderModal() {
   const root = $('#modalRoot');
   if (!root) return;
@@ -3731,6 +3867,7 @@ function renderModal() {
   }
   let html = '';
   if (state.modal.type === 'settings') html = renderSettingsModal();
+  else if (state.modal.type === 'onboarding') html = renderApiOnboardingModal();
   else if (state.modal.type === 'add') html = renderAddModal();
   else if (state.modal.type === 'cover') html = renderCoverModal();
   else if (state.modal.type === 'collection-name') html = renderCollectionNameModal();
@@ -4390,6 +4527,12 @@ async function handleAction(action, el, event) {
     case 'settings-save':
       await saveSettings();
       break;
+    case 'onboarding-save':
+      await saveApiOnboarding();
+      break;
+    case 'onboarding-skip':
+      skipApiOnboarding();
+      break;
     case 'close-modal':
       closeModal();
       break;
@@ -4532,6 +4675,18 @@ function onDocumentInput(event) {
 
   if (target.id === 'acqLocalPath') {
     syncAcqLocalAction();
+    return;
+  }
+
+  if (target.dataset.onboardingField) {
+    if (state.modal && state.modal.type === 'onboarding') {
+      state.modal.data[target.dataset.onboardingField] = target.value;
+      if (state.modal.data.error) {
+        state.modal.data.error = '';
+        const error = $('#modalRoot .onboarding-error');
+        if (error) error.remove();
+      }
+    }
     return;
   }
 

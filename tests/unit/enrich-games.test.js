@@ -83,7 +83,7 @@ test('enrichGames records errors and stops on auth failure', async () => {
   const ctx = deps({
     deepseekChat: async () => { throw error; },
   });
-  const applied = await enrichGames([first, second], job, {}, ctx.options);
+  const applied = await enrichGames([first, second], job, { concurrency: 1 }, ctx.options);
   assert.equal(applied, 0);
   assert.equal(first.aiError, 'bad key');
   assert.equal(second.aiError, null);
@@ -96,4 +96,23 @@ test('enrichGames requires an API key', async () => {
     enrichGames([game()], null, {}, ctx.options),
     (error) => error.code === 'NO_API_KEY',
   );
+});
+
+test('enrichGames runs batch AI requests concurrently', async () => {
+  const games = Array.from({ length: 4 }, (_, index) => game('g' + index));
+  let active = 0;
+  let maxActive = 0;
+  const ctx = deps({
+    deepseekChat: async () => {
+      active++;
+      maxActive = Math.max(maxActive, active);
+      await new Promise(resolve => setTimeout(resolve, 35));
+      active--;
+      return '{}';
+    },
+  });
+  const applied = await enrichGames(games, null, {}, ctx.options);
+  assert.equal(applied, 4);
+  assert.ok(maxActive > 1, 'expected concurrent AI requests, got ' + maxActive);
+  assert.ok(maxActive <= 4, 'concurrency should be capped at 4, got ' + maxActive);
 });
