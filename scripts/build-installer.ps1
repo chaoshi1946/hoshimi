@@ -1,6 +1,6 @@
 param(
-  [ValidateSet("1.1", "0.1")]
-  [string]$Version = "1.1",
+  [ValidateSet("2.1", "1.1", "0.1")]
+  [string]$Version = "2.1",
   [string]$SourceDir = "",
   [string]$OutputDir = "",
   [string]$Iscc = ""
@@ -15,7 +15,9 @@ if (-not $OutputDir) {
 $OutputDir = [IO.Path]::GetFullPath($OutputDir)
 
 if (-not $SourceDir) {
-  if ($Version -eq "1.1") {
+  if ($Version -eq "2.1") {
+    $SourceDir = Join-Path $root "dist\Hoshimi-Desktop"
+  } elseif ($Version -eq "1.1") {
     $SourceDir = Join-Path $root "dist\Hoshimi"
   } else {
     $SourceDir = Join-Path $root "build\legacy-0.1"
