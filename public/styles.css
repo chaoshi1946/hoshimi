@@ -4211,3 +4211,11 @@ html.desktop-shell .tb-sidebar {
 }
 html.desktop-shell .tb-sidebar svg { width: 20px; height: 20px; stroke-width: 1.55; }
 html.desktop-shell .tb-menu-trigger { height: 34px; min-width: 50px; }
+/* Titlebar buttons should never show the page focus ring. */
+html.desktop-shell .desktop-titlebar button:focus,
+html.desktop-shell .desktop-titlebar button:focus-visible,
+html.desktop-shell .tb-menu-pop button:focus,
+html.desktop-shell .tb-menu-pop button:focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+}
