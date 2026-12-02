@@ -147,6 +147,7 @@ internal sealed class LauncherForm : Form
         {
             UpdateWindowChrome();
             LayoutResizeGrips();
+            ApplyWindowShape();
             bool wantsPaddingZero = IsMaximizedState;
             if ((Padding.Left != 0) == wantsPaddingZero) ApplyWindowChromeState();
         };
@@ -465,6 +466,7 @@ internal sealed class LauncherForm : Form
     private void TitleBarMouseDown(object? sender, MouseEventArgs e)
     {
         if (e.Button != MouseButtons.Left) return;
+        if (!IsMaximizedState) _windowedBounds = Bounds;
         ReleaseCapture();
         SendMessage(Handle, 0xA1, (IntPtr)0x2, IntPtr.Zero);
         ApplySnapAfterDrag();
@@ -480,7 +482,7 @@ internal sealed class LauncherForm : Form
 
         if (point.Y <= work.Top + threshold)
         {
-            MaximizeToWorkArea(screen);
+            MaximizeToWorkArea(screen, preserveSavedBounds: true);
             return;
         }
         if (point.X <= work.Left + threshold)
@@ -494,10 +496,10 @@ internal sealed class LauncherForm : Form
         }
     }
 
-    private void MaximizeToWorkArea(Screen? screen = null)
+    private void MaximizeToWorkArea(Screen? screen = null, bool preserveSavedBounds = false)
     {
         if (_isCustomMaximized || WindowState == FormWindowState.Maximized) return;
-        _windowedBounds = Bounds;
+        if (!preserveSavedBounds) _windowedBounds = Bounds;
         screen ??= Screen.FromRectangle(Bounds) ?? Screen.PrimaryScreen!;
         WindowState = FormWindowState.Normal;
         Bounds = screen.WorkingArea;
@@ -538,8 +540,35 @@ internal sealed class LauncherForm : Form
             ApplyDwmTheme(_lightTheme);
         }
         catch { }
+        ApplyWindowShape();
         LayoutResizeGrips();
         UpdateWindowChrome();
+    }
+
+    private void ApplyWindowShape()
+    {
+        if (!IsHandleCreated) return;
+        if (IsMaximizedState)
+        {
+            Region = null;
+            return;
+        }
+        try
+        {
+            const float radius = 12F;
+            float diameter = radius * 2F;
+            using GraphicsPath path = new GraphicsPath();
+            path.AddArc(0, 0, diameter, diameter, 180, 90);
+            path.AddArc(Width - diameter, 0, diameter, diameter, 270, 90);
+            path.AddArc(Width - diameter, Height - diameter, diameter, diameter, 0, 90);
+            path.AddArc(0, Height - diameter, diameter, diameter, 90, 90);
+            path.CloseFigure();
+            Region next = new Region(path);
+            Region? previous = Region;
+            Region = next;
+            previous?.Dispose();
+        }
+        catch { }
     }
 
     private void UpdateWindowChrome()
@@ -701,6 +730,7 @@ internal sealed class LauncherForm : Form
             catch { }
         }
         ApplyDwmTheme(light);
+        ApplyWindowShape();
         try { Invalidate(); } catch { }
     }
 
