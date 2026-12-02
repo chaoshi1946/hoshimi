@@ -107,6 +107,9 @@ internal sealed class LauncherForm : Form
     private Button? _maximizeButton;
     private Button? _closeButton;
     private PopupMenuForm? _titleMenu;
+    private Panel? _leftResizeGrip;
+    private Panel? _rightResizeGrip;
+    private Panel? _bottomResizeGrip;
 
     public LauncherForm()
     {
@@ -142,6 +145,7 @@ internal sealed class LauncherForm : Form
         Resize += (_, _) =>
         {
             UpdateWindowChrome();
+            LayoutResizeGrips();
             bool wantsPaddingZero = WindowState == FormWindowState.Maximized;
             if ((Padding.Left != 0) == wantsPaddingZero) ApplyWindowChromeState();
         };
@@ -150,6 +154,7 @@ internal sealed class LauncherForm : Form
         {
             ApplyWindowTheme(false);
             BeginInvoke(new Action(() => ApplyWindowTheme(_lightTheme)));
+            ActiveControl = null;
             await StartAsync();
         };
     }
@@ -263,8 +268,8 @@ internal sealed class LauncherForm : Form
             FlatAppearance =
             {
                 BorderSize = 0,
-                MouseOverBackColor = Color.FromArgb(33, 37, 54),
-                MouseDownBackColor = Color.FromArgb(43, 48, 69)
+                MouseOverBackColor = Color.Transparent,
+                MouseDownBackColor = Color.Transparent
             },
             BackColor = Color.Transparent,
             ForeColor = Color.FromArgb(210, 214, 228),
@@ -274,6 +279,13 @@ internal sealed class LauncherForm : Form
             UseVisualStyleBackColor = false,
             Margin = new Padding(2, 0, 2, 0),
             CornerRadius = 8
+        };
+        button.GotFocus += (_, _) =>
+        {
+            BeginInvoke(new Action(() =>
+            {
+                if (_titleMenu == null) ActiveControl = null;
+            }));
         };
         return button;
     }
@@ -356,6 +368,7 @@ internal sealed class LauncherForm : Form
         menu.FormClosed += (_, _) =>
         {
             if (ReferenceEquals(_titleMenu, menu)) _titleMenu = null;
+            ActiveControl = null;
         };
 
         Point anchorPoint = anchor.PointToScreen(new Point(0, anchor.Height + 4));
@@ -370,6 +383,59 @@ internal sealed class LauncherForm : Form
         menu.Location = new Point(x, y);
         menu.Show(this);
         menu.Activate();
+    }
+
+    private void BeginNativeResize(int hit)
+    {
+        ReleaseCapture();
+        SendMessage(Handle, 0xA1, (IntPtr)hit, IntPtr.Zero);
+    }
+
+    private void CreateResizeGrips()
+    {
+        _leftResizeGrip = CreateResizeGrip(Cursors.SizeWE, 10);
+        _rightResizeGrip = CreateResizeGrip(Cursors.SizeWE, 11);
+        _bottomResizeGrip = CreateResizeGrip(Cursors.SizeNS, 15);
+        LayoutResizeGrips();
+    }
+
+    private Panel CreateResizeGrip(Cursor cursor, int hit)
+    {
+        Panel grip = new Panel
+        {
+            BackColor = BackColor,
+            Cursor = cursor,
+            TabStop = false
+        };
+        grip.MouseDown += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left) BeginNativeResize(hit);
+        };
+        Controls.Add(grip);
+        grip.BringToFront();
+        return grip;
+    }
+
+    private void LayoutResizeGrips()
+    {
+        int width = ClientSize.Width;
+        int height = ClientSize.Height;
+        bool visible = WindowState == FormWindowState.Normal;
+        if (_leftResizeGrip != null)
+        {
+            _leftResizeGrip.Bounds = new Rectangle(0, 0, 5, height);
+            _leftResizeGrip.Visible = visible;
+        }
+        if (_rightResizeGrip != null)
+        {
+            _rightResizeGrip.Bounds = new Rectangle(Math.Max(0, width - 5), 0, 5, height);
+            _rightResizeGrip.Visible = visible;
+        }
+        if (_bottomResizeGrip != null)
+        {
+            _bottomResizeGrip.Bounds = new Rectangle(0, Math.Max(0, height - 5), width, 5);
+            _bottomResizeGrip.Visible = visible;
+        }
     }
 
     private async void RunWebEdit(string command)
@@ -453,6 +519,7 @@ internal sealed class LauncherForm : Form
             ApplyDwmTheme(_lightTheme);
         }
         catch { }
+        LayoutResizeGrips();
         UpdateWindowChrome();
     }
 
@@ -506,10 +573,8 @@ internal sealed class LauncherForm : Form
         return base.ProcessCmdKey(ref msg, keyData);
     }
 
-    protected override void WndProc(ref Message m)
+    private static int HitTestClient(Point point, Size clientSize)
     {
-        const int WM_NCHITTEST = 0x84;
-        const int HTCLIENT = 1;
         const int HTLEFT = 10;
         const int HTRIGHT = 11;
         const int HTTOP = 12;
@@ -518,27 +583,33 @@ internal sealed class LauncherForm : Form
         const int HTBOTTOM = 15;
         const int HTBOTTOMLEFT = 16;
         const int HTBOTTOMRIGHT = 17;
+        const int edge = 8;
+        bool left = point.X <= edge;
+        bool right = point.X >= clientSize.Width - edge;
+        bool top = point.Y <= edge;
+        bool bottom = point.Y >= clientSize.Height - edge;
+        if (top && left) return HTTOPLEFT;
+        if (top && right) return HTTOPRIGHT;
+        if (bottom && left) return HTBOTTOMLEFT;
+        if (bottom && right) return HTBOTTOMRIGHT;
+        if (left) return HTLEFT;
+        if (right) return HTRIGHT;
+        if (top) return HTTOP;
+        if (bottom) return HTBOTTOM;
+        return 0;
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        const int WM_NCHITTEST = 0x84;
+        const int HTCLIENT = 1;
 
         if (m.Msg == WM_NCHITTEST && WindowState == FormWindowState.Normal)
         {
             base.WndProc(ref m);
             if ((int)m.Result == HTCLIENT)
             {
-                Point point = PointToClient(Cursor.Position);
-                const int edge = 7;
-                bool left = point.X <= edge;
-                bool right = point.X >= ClientSize.Width - edge;
-                bool top = point.Y <= edge;
-                bool bottom = point.Y >= ClientSize.Height - edge;
-                int hit = 0;
-                if (top && left) hit = HTTOPLEFT;
-                else if (top && right) hit = HTTOPRIGHT;
-                else if (bottom && left) hit = HTBOTTOMLEFT;
-                else if (bottom && right) hit = HTBOTTOMRIGHT;
-                else if (left) hit = HTLEFT;
-                else if (right) hit = HTRIGHT;
-                else if (top) hit = HTTOP;
-                else if (bottom) hit = HTBOTTOM;
+                int hit = CurrentEdgeHit();
                 if (hit != 0)
                 {
                     m.Result = (IntPtr)hit;
@@ -549,6 +620,11 @@ internal sealed class LauncherForm : Form
         }
 
         base.WndProc(ref m);
+    }
+
+    private int CurrentEdgeHit()
+    {
+        return HitTestClient(PointToClient(Cursor.Position), ClientSize);
     }
 
     protected override void OnHandleCreated(EventArgs e)
@@ -569,16 +645,16 @@ internal sealed class LauncherForm : Form
             Padding = WindowState == FormWindowState.Maximized ? new Padding(0) : new Padding(1);
             if (_webView != null) _webView.DefaultBackgroundColor = background;
             if (_titleBar != null) _titleBar.BackColor = background;
+            foreach (Panel? grip in new[] { _leftResizeGrip, _rightResizeGrip, _bottomResizeGrip })
+            {
+                if (grip != null) grip.BackColor = background;
+            }
             foreach (Button? button in new[] { _sidebarButton, _appMenuButton, _editMenuButton, _minimizeButton, _maximizeButton, _closeButton })
             {
                 if (button == null) continue;
                 button.ForeColor = foreground;
-                button.FlatAppearance.MouseOverBackColor = light
-                    ? Color.FromArgb(232, 226, 240)
-                    : Color.FromArgb(33, 37, 54);
-                button.FlatAppearance.MouseDownBackColor = light
-                    ? Color.FromArgb(220, 212, 232)
-                    : Color.FromArgb(43, 48, 69);
+                button.FlatAppearance.MouseOverBackColor = Color.Transparent;
+                button.FlatAppearance.MouseDownBackColor = Color.Transparent;
             }
             if (_closeButton != null)
             {
@@ -682,6 +758,7 @@ internal sealed class LauncherForm : Form
         };
         Controls.Add(_webView);
         _titleBar?.BringToFront();
+        CreateResizeGrips();
 
         CoreWebView2Environment environment = await CoreWebView2Environment.CreateAsync(
             null,
@@ -866,8 +943,17 @@ internal sealed class LauncherForm : Form
 
     private sealed class RoundedButton : Button
     {
+        public RoundedButton()
+        {
+            SetStyle(ControlStyles.Selectable, false);
+            TabStop = false;
+        }
+
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public int CornerRadius { get; set; } = 8;
+
+        protected override bool ShowFocusCues => false;
+        protected override bool ShowKeyboardCues => false;
 
         protected override void OnResize(EventArgs e)
         {
@@ -935,6 +1021,7 @@ internal sealed class LauncherForm : Form
         private readonly Color _muted;
         private readonly Color _hover;
         private readonly Color _border;
+        private readonly System.Windows.Forms.Timer _fadeTimer;
 
         public PopupMenuForm(IReadOnlyList<MenuEntry> entries, bool light)
         {
@@ -954,6 +1041,8 @@ internal sealed class LauncherForm : Form
             BackColor = _background;
             ForeColor = _foreground;
             Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Regular);
+            Opacity = 0;
+            _fadeTimer = new System.Windows.Forms.Timer { Interval = 15 };
 
             const int width = 220;
             const int itemHeight = 32;
@@ -1051,10 +1140,24 @@ internal sealed class LauncherForm : Form
         {
             base.OnShown(e);
             ApplyRoundedRegion();
+            Opacity = 0;
+            _fadeTimer.Tick += (_, _) =>
+            {
+                Opacity = Math.Min(1, Opacity + 0.16);
+                if (Opacity >= 1) _fadeTimer.Stop();
+            };
+            _fadeTimer.Start();
             BeginInvoke(new Action(() =>
             {
                 Deactivate += (_, _) => Close();
             }));
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            _fadeTimer.Stop();
+            _fadeTimer.Dispose();
+            base.OnFormClosed(e);
         }
 
         protected override void OnResize(EventArgs e)

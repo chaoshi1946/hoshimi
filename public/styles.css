@@ -3975,3 +3975,7 @@ body.sidebar-collapsed .sidebar-foot {
   align-items: center;
 }
 .sidebar-foot { flex-direction: column-reverse; }
+
+/* Smooth the rail's own geometry as it collapses. */
+.sidebar { transition: padding 220ms var(--ease); }
+.sidebar-foot { transition: left 220ms var(--ease), right 220ms var(--ease), bottom 220ms var(--ease), width 220ms var(--ease); }
