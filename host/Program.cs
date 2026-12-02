@@ -344,7 +344,7 @@ internal sealed class LauncherForm : Form
         return new List<MenuEntry>
         {
             new MenuEntry("关于 星见", "", () => MessageBox.Show(this,
-                "星见 · Galgame Library\n版本 1.1.0",
+                "星见 · Galgame Library\n版本 2.1.0",
                 "关于 星见",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information)),

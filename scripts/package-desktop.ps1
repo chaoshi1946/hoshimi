@@ -34,8 +34,8 @@ $icon = Join-Path $root "hoshimi.ico"
 if (Test-Path $rcedit) {
   & $rcedit (Join-Path $Output "Hoshimi.exe") `
     --set-icon $icon `
-    --set-file-version "1.1.0.0" `
-    --set-product-version "1.1.0.0" `
+    --set-file-version "2.1.0.0" `
+    --set-product-version "2.1.0.0" `
     --set-version-string "ProductName" "Hoshimi" `
     --set-version-string "FileDescription" "Hoshimi - Galgame Library" `
     --set-version-string "CompanyName" "Hoshimi" `
@@ -60,7 +60,7 @@ Copy-Item -LiteralPath (Join-Path $root "hoshimi.ico") -Destination $Output -For
 
 $manifest = [ordered]@{
   name = "hoshimi-desktop"
-  version = "1.1.0"
+  version = "2.1.0"
   description = "Hoshimi Galgame Library"
   main = "electron/main.js"
 }
