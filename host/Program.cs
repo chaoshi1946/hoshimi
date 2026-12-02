@@ -97,7 +97,6 @@ internal sealed class LauncherForm : Form
     private WebView2? _webView;
     private int _port;
     private bool _isFullscreen = false;
-    private bool _isCustomMaximized = false;
     private bool _lightTheme;
     private Rectangle _windowedBounds = new Rectangle(0, 0, 1500, 900);
     private Panel? _titleBar;
@@ -498,39 +497,32 @@ internal sealed class LauncherForm : Form
 
     private void MaximizeToWorkArea(Screen? screen = null, bool preserveSavedBounds = false)
     {
-        if (_isCustomMaximized || WindowState == FormWindowState.Maximized) return;
+        if (WindowState == FormWindowState.Maximized) return;
         if (!preserveSavedBounds) _windowedBounds = Bounds;
         screen ??= Screen.FromRectangle(Bounds) ?? Screen.PrimaryScreen!;
-        WindowState = FormWindowState.Normal;
-        Bounds = screen.WorkingArea;
-        _isCustomMaximized = true;
+        MaximizedBounds = screen.WorkingArea;
+        WindowState = FormWindowState.Maximized;
         ApplyWindowChromeState();
     }
 
     private void RestoreFromMaximize()
     {
-        if (_isCustomMaximized)
-        {
-            _isCustomMaximized = false;
-            if (_windowedBounds.Width > 0 && _windowedBounds.Height > 0)
-                Bounds = _windowedBounds;
-        }
-        else if (WindowState == FormWindowState.Maximized)
-        {
+        if (WindowState == FormWindowState.Maximized)
             WindowState = FormWindowState.Normal;
-        }
+        if (_windowedBounds.Width > 0 && _windowedBounds.Height > 0)
+            Bounds = _windowedBounds;
         ApplyWindowChromeState();
     }
 
     private void ToggleMaximize()
     {
-        if (_isCustomMaximized || WindowState == FormWindowState.Maximized)
+        if (WindowState == FormWindowState.Maximized)
             RestoreFromMaximize();
         else
             MaximizeToWorkArea();
     }
 
-    private bool IsMaximizedState => _isCustomMaximized || WindowState == FormWindowState.Maximized;
+    private bool IsMaximizedState => WindowState == FormWindowState.Maximized;
 
     private void ApplyWindowChromeState()
     {
