@@ -31,7 +31,7 @@ function aiMessages(context, evidence) {
    判断要点：VNDB 的 title 字段有时是罗马字音译（如 Tsuki ni Yorisou Otome no Sahou、Mahou Shoujo no Majo Saiban），这不是英文标题，绝对不能直接当 name；有正式中文译名（titles 里 zh-Hans 且 official）时通常用中文，除非 A 或 B 成立；官方有日文名本身不代表中文社区习惯用日文，B 必须有 web/中文社区证据。版本号、汉化组名、书名号不要加。示例结果：ATRI -My Dear Moments- → 英文；LimeLight Lemonade Jam → 英文；Doki Doki Literature Club! → 英文；月に寄りそう乙女の作法 → 近月少女的礼仪；魔法少女ノ魔女裁判 → 魔法少女的魔女审判；圣女不死心 ～…～ → 圣女不死心。
 3. originalTitle：优先使用日文原名（alttitle / japaneseTitle / titles 里 ja/main 的标题）；没有日文原名则用英文官方名。
 3.1 releaseYear：作品首次正式发行的年份，四位数字，例如 2019；只填年份，不要月份。优先使用 VNDB 的 released 或官方资料；不要使用汉化版、移植版、重制版的发行年份；不能确定时填 null，不要猜。
-3.2 companies：作品所属会社 / 开发商，最多 4 个；优先使用日文或官方会社名，多个会社全部列出；不能确定时填空数组 []，不要猜。
+3.2 companies：只填最主要的 1 个会社 / 开发商；证据里有多个会社时只取主会社，不要全部列出；不能确定时填空数组 []，不要猜。
 4. description：2-4 句中文，110-180 字，先写题材 / 设定，再写玩法 / 结构 / 看点，最后可加一句氛围；不剧透，不写“本作是一款……”这类套话，不编造证据和 readme 里没有的内容。
 5. tags：4-12 个具体中文标签（如 心理恐怖、推理、女装、FD），最多 12 个；不要 galgame、视觉小说、ADV 这类泛标签。标签多了要自然换行，不要挤向右侧。
 6. matchScore 是程序计算的匹配分，只能参考，不能代替你核对标题。
@@ -72,7 +72,7 @@ function knowledgeMessages(context) {
 
 其他：
 - releaseYear：作品首次正式发行的年份，四位数字；优先官方 / VNDB 的 released；不确定填 null，不要用汉化版或移植版年份。
-- companies：作品所属会社 / 开发商，最多 4 个；不能确定时填空数组 []，不要猜。
+- companies：只填最主要的 1 个会社 / 开发商；不确定或没有找到时填空数组 []，不要猜。
 - description：2-4 句中文，110-180 字，先写题材 / 设定，再写玩法 / 结构 / 看点，不剧透，不编造。
 - tags：4-12 个具体中文标签，最多 12 个。
 - 如果只是猜测或完全不确定：name 用文件夹干净名称，description 空，confidence 不高于 0.2，matched 为 false。
@@ -179,10 +179,11 @@ function applyAiResults(
       game.releaseYear = releaseYear;
     }
     if (Array.isArray(item.companies) && item.companies.length && (force || !game.userEdited.companies)) {
-      game.companies = [...new Set(item.companies
+      const primary = item.companies
         .filter((company) => typeof company === 'string')
         .map((company) => cleanAiText(company, 60))
-        .filter(Boolean))].slice(0, 12);
+        .find((company) => company && !/^(未知|无|没有|none|unknown|n\/a|—|-|\?)$/i.test(company));
+      if (primary) game.companies = [primary];
     }
     if (Array.isArray(item.tags) && (force || !game.userEdited.tags) && item.tags.length) {
       game.tags = [...new Set(item.tags

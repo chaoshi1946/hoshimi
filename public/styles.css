@@ -4355,3 +4355,20 @@ html[data-theme="light"] .onboarding-mark { background: rgba(110, 86, 198, 0.08)
 html[data-theme="light"] .gps-vault-repair.warn { color: #a45f18; }
 .gps-vault-repair.ok { color: var(--dim); }
 .game-repair-summary { white-space: normal !important; text-align: right; line-height: 1.55; }
+.drawer-meta-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 12px;
+  margin-top: 14px;
+}
+.drawer-meta-grid .field { margin: 0; }
+.required-heart {
+  margin-left: 5px;
+  color: #ff667f;
+  font-size: 11px;
+  line-height: 1;
+  vertical-align: 1px;
+}
+@media (max-width: 760px) {
+  .drawer-meta-grid { grid-template-columns: 1fr; }
+}
