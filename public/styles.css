@@ -3919,7 +3919,7 @@ body.sidebar-collapsed .sidebar-foot .ai-chip .ic {
 
 /* DSH-style sidebar transition: slide the column, fade the wide content, then settle. */
 .sidebar { overflow: hidden; }
-body.sidebar-collapsing .app-shell { grid-template-columns: 56px minmax(0, 1fr); }
+body.sidebar-collapsing .app-shell { grid-template-columns: var(--sidebar) minmax(0, 1fr); }
 body.sidebar-expanding .app-shell { grid-template-columns: var(--sidebar) minmax(0, 1fr); }
 body.sidebar-collapsing .brand-text,
 body.sidebar-collapsing .nav-label,
@@ -4211,3 +4211,12 @@ html.desktop-shell .tb-sidebar {
 }
 html.desktop-shell .tb-sidebar svg { width: 20px; height: 20px; stroke-width: 1.55; }
 html.desktop-shell .tb-menu-trigger { height: 34px; min-width: 50px; }
+/* Keep wide labels out of the rail while it physically slides. */
+body.sidebar-hide-labels .brand-text,
+body.sidebar-hide-labels .nav-label,
+body.sidebar-hide-labels .nav-text,
+body.sidebar-hide-labels .nav-item em,
+body.sidebar-hide-labels .version,
+body.sidebar-hide-labels .ai-label {
+  visibility: hidden;
+}

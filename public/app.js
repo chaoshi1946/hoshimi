@@ -434,7 +434,8 @@ function loadPreferences() {
   } catch {}
 }
 
-let sidebarAnimationTimer = null;
+let sidebarAnimationToken = 0;
+let sidebarAnimationBusy = false;
 const SIDEBAR_AUTO_COLLAPSE_WIDTH = 1100;
 
 function effectiveSidebarCollapsed() {
@@ -450,48 +451,60 @@ function syncSidebarToggle() {
 }
 
 function applySidebarState() {
-  if (sidebarAnimationTimer) return;
+  if (sidebarAnimationBusy) return;
   const body = document.body;
   const shell = $('.app-shell');
   if (shell) shell.style.gridTemplateColumns = '';
-  body.classList.remove('sidebar-collapsing', 'sidebar-expanding', 'sidebar-expand-in');
+  body.classList.remove('sidebar-collapsing', 'sidebar-expanding', 'sidebar-expand-in', 'sidebar-hide-labels');
   body.classList.toggle('sidebar-collapsed', effectiveSidebarCollapsed());
   syncSidebarToggle();
 }
 
-function animateSidebarCollapsed(collapsed) {
-  if (sidebarAnimationTimer) {
-    clearTimeout(sidebarAnimationTimer);
-    sidebarAnimationTimer = null;
-  }
+function waitSidebarFrame(ms, token) {
+  return new Promise(resolve => {
+    setTimeout(() => resolve(token === sidebarAnimationToken), ms);
+  });
+}
+
+async function animateSidebarCollapsed(collapsed) {
   const body = document.body;
   const shell = $('.app-shell');
-  body.classList.remove('sidebar-collapsing', 'sidebar-expanding', 'sidebar-expand-in');
+  const token = ++sidebarAnimationToken;
+  sidebarAnimationBusy = true;
+  body.classList.remove('sidebar-collapsing', 'sidebar-expanding', 'sidebar-expand-in', 'sidebar-hide-labels');
 
   if (collapsed) {
+    // Fade all wide labels at the expanded layout before moving the rail.
     body.classList.remove('sidebar-collapsed');
     body.classList.add('sidebar-collapsing');
+    if (shell) shell.style.gridTemplateColumns = '';
+    syncSidebarToggle();
+
+    if (!(await waitSidebarFrame(130, token))) return;
+    body.classList.add('sidebar-hide-labels');
     if (shell) shell.style.gridTemplateColumns = '56px minmax(0, 1fr)';
-    sidebarAnimationTimer = setTimeout(() => {
-      body.classList.remove('sidebar-collapsing');
-      body.classList.add('sidebar-collapsed');
-      if (shell) shell.style.gridTemplateColumns = '';
-      sidebarAnimationTimer = null;
-      syncSidebarToggle();
-    }, 190);
+
+    if (!(await waitSidebarFrame(235, token))) return;
+    body.classList.add('sidebar-collapsed');
+    body.classList.remove('sidebar-collapsing', 'sidebar-hide-labels');
+    if (shell) shell.style.gridTemplateColumns = '';
   } else {
+    // Move the rail first; labels stay invisible until the width has settled.
+    body.classList.add('sidebar-expanding', 'sidebar-hide-labels');
     body.classList.remove('sidebar-collapsed');
     if (shell) shell.style.gridTemplateColumns = 'var(--sidebar) minmax(0, 1fr)';
-    body.classList.add('sidebar-expanding');
-    void body.offsetWidth;
+    syncSidebarToggle();
+
+    if (!(await waitSidebarFrame(235, token))) return;
     body.classList.add('sidebar-expand-in');
-    sidebarAnimationTimer = setTimeout(() => {
-      body.classList.remove('sidebar-expanding', 'sidebar-expand-in');
-      if (shell) shell.style.gridTemplateColumns = '';
-      sidebarAnimationTimer = null;
-      syncSidebarToggle();
-    }, 240);
+    body.classList.remove('sidebar-hide-labels');
+
+    if (!(await waitSidebarFrame(205, token))) return;
+    body.classList.remove('sidebar-expanding', 'sidebar-expand-in');
+    if (shell) shell.style.gridTemplateColumns = '';
   }
+
+  sidebarAnimationBusy = false;
   syncSidebarToggle();
 }
 
