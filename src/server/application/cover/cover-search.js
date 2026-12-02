@@ -2,7 +2,84 @@
 
 const { AppError } = require('../../shared/errors');
 const { isFile } = require('../../shared/path-utils');
-const { coverHashBuffer, coverHashFile } = require('../../domain/cover/image');
+const { coverHashBuffer, coverHashFile, imageDimensions } = require('../../domain/cover/image');
+const https = require('node:https');
+
+async function mapLimit(items, concurrency, mapper) {
+  const results = new Array(items.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.max(1, Math.min(concurrency, items.length)) }, async () => {
+    while (cursor < items.length) {
+      const index = cursor++;
+      results[index] = await mapper(items[index], index);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+function downloadImageViaHttps(url, referer, timeoutMs = 6000) {  return new Promise(resolve => {
+    let settled = false;
+    let totalTimer = null;
+    const finish = value => {
+      if (settled) return;
+      settled = true;
+      if (totalTimer) clearTimeout(totalTimer);
+      resolve(value);
+    };
+    const req = https.get(
+      url,
+      {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+          Referer: referer || 'https://vndb.org/',
+          Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+        },
+      },
+      res => {
+        if (res.statusCode !== 200) {
+          res.resume();
+          finish(null);
+          return;
+        }
+        const type = String(res.headers['content-type'] || '').toLowerCase();
+        if (!type.startsWith('image/') || /svg|gif/.test(type)) {
+          res.resume();
+          finish(null);
+          return;
+        }
+        const chunks = [];
+        let total = 0;
+        res.on('data', chunk => {
+          total += chunk.length;
+          if (total > 25 * 1024 * 1024) {
+            req.destroy();
+            finish(null);
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on('end', () => {
+          const buffer = Buffer.concat(chunks);
+          if (buffer.length < 40 * 1024) return finish(null);
+          const dims = imageDimensions(buffer);
+          if (!dims?.w || !dims?.h || dims.w < 320 || dims.h < 240) return finish(null);
+          finish({ ...dims, buffer, type, url });
+        });
+        res.on('error', () => finish(null));
+      },
+    );
+    totalTimer = setTimeout(() => {
+      req.destroy();
+      finish(null);
+    }, Math.max(1200, timeoutMs));
+    req.setTimeout(Math.max(1200, timeoutMs), () => {
+      req.destroy();
+      finish(null);
+    });
+    req.on('error', () => finish(null));
+  });
+}
 
 function createCoverSearchService({
   settings,
@@ -220,7 +297,7 @@ async function collectTavilyCoverCandidates(game, evidence, { limit = 5 } = {}) 
   const candidates = [];
   candidates.timedOut = false;
   candidates.duplicateCount = 0;
-  const deadline = Date.now() + 20000;
+  const deadline = Date.now() + 30000;
   const seenHashes = new Set();
   const addCandidate = (image, credit, sourceUrl) => {
     if (candidates.length >= limit || !image) return false;
@@ -248,19 +325,6 @@ async function collectTavilyCoverCandidates(game, evidence, { limit = 5 } = {}) 
 
   const title = game.name || game.originalTitle || game.folderName;
   const company = Array.isArray(game.companies) && game.companies[0] ? String(game.companies[0]) : '';
-  const aiSources = [
-    ...(Array.isArray(game.aiSources) ? game.aiSources : []),
-    ...(Array.isArray(game.ai?.sources) ? game.ai.sources : []),
-  ].map(String);
-  const vndbId = aiSources.map(source => (source.match(/VNDB\s+v?(\d+)/i) || [])[1]).find(Boolean);
-  if (vndbId) {
-    const vndbPage = { url: 'https://vndb.org/v' + vndbId, title: game.originalTitle || title, snippet: 'VNDB 官方条目', host: 'vndb.org' };
-    addPage(vndbPage.url, vndbPage.title, vndbPage.snippet);
-    if (candidates.length < limit) {
-      const vndbCover = await fetchPageCover(vndbPage, deadline);
-      if (vndbCover) addCandidate(vndbCover.image, 'VNDB', vndbPage.url);
-    }
-  }
   const baseQueries = buildCoverQueries(game, evidence, { cover: true });
   const queries = [
     ...baseQueries.slice(0, 4),
@@ -291,25 +355,75 @@ async function collectTavilyCoverCandidates(game, evidence, { limit = 5 } = {}) 
     }
   }
 
+  const aiSources = [
+    ...(Array.isArray(game.aiSources) ? game.aiSources : []),
+    ...(Array.isArray(game.ai?.sources) ? game.ai.sources : []),
+  ].map(String);
+  const vndbId = aiSources.map(source => (source.match(/VNDB\s+v?(\d+)/i) || [])[1]).find(Boolean);
+  appendLog(`[cover-vndb] ${game.folderName} id=${vndbId || '-'}`);
+  if (vndbId) {
+    const vndbPage = { url: 'https://vndb.org/v' + vndbId, title: game.originalTitle || title, snippet: 'VNDB 官方条目', host: 'vndb.org' };
+    addPage(vndbPage.url, vndbPage.title, vndbPage.snippet);
+    if (candidates.length < limit) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), Math.min(2500, Math.max(800, deadline - Date.now())));
+      try {
+        const res = await fetch('https://api.vndb.org/kana/vn', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'User-Agent': 'Hoshimi/2.1' },
+          body: JSON.stringify({ filters: ['id', '=', 'v' + vndbId], fields: 'id,image.url' }),
+          signal: controller.signal,
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const imageUrl = data?.results?.[0]?.image?.url;
+          appendLog(`[cover-vndb] api=${res.status} image=${imageUrl || '-'}`);
+          if (imageUrl) {
+            const image = await downloadImageViaHttps(imageUrl, 'https://vndb.org/', Math.min(6000, Math.max(1500, deadline - Date.now())));
+            appendLog(`[cover-vndb] image=${image ? image.w + 'x' + image.h : 'download-failed'}`);
+            if (image) addCandidate(image, 'VNDB 官方封面', imageUrl);
+          }
+        } else {
+          appendLog(`[cover-vndb] api=${res.status}`);
+        }
+      } catch {
+        // VNDB API is best-effort; keep the Tavily page/image candidates.
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  }
   if (candidates.length < limit) {
     const blockedImageHost = /(pinterest|pinimg|tiktok|youtube|ytimg|bilibili|weibo|facebook|instagram|twitter|twimg|reddit|discord|telegram)/i;
     const imageUrls = [...tavilyImageUrls]
       .filter(url => /^https?:\/\//i.test(url) && !COVER_BAD_IMAGE.test(url) && !blockedImageHost.test(url))
-      .slice(0, 20);
-    const imageResults = await Promise.all(imageUrls.map(async imageUrl => {
-      if (deadline - Date.now() < 700) return null;
-      const image = await downloadImage(imageUrl, 'https://www.tavily.com/', Math.min(3000, deadline - Date.now()));
+      .sort((a, b) => {
+        const rank = url => {
+          if (/image\.sofmap\.com/i.test(url)) return 0;
+          if (/madosoft\.net/i.test(url)) return 1;
+          if (/vndb|30hb/i.test(url)) return 2;
+          return 3;
+        };
+        return rank(a) - rank(b);
+      })
+      .slice(0, 12);
+    const imageResults = await mapLimit(imageUrls, 4, async imageUrl => {
+      if (deadline - Date.now() < 900) return null;
+      const timeout = Math.min(7000, deadline - Date.now());
+      const image = await downloadImageViaHttps(imageUrl, 'https://www.tavily.com/', timeout)
+        || await downloadImage(imageUrl, 'https://www.tavily.com/', timeout);
       if (!image) return null;
       const portrait = image.h >= image.w;
       const usable = isHighResTitleArt(image)
         || isPageCoverImage(image)
         || (portrait ? image.w >= 320 && image.h >= 400 : image.w >= 480 && image.h >= 270);
       return usable ? image : null;
-    }));
+    });
     for (const image of imageResults) {
       if (!image || candidates.length >= limit) continue;
       addCandidate(image, 'Tavily 图片 · ' + (coverHostOf(image.url) || '网络'), image.url);
     }
+    appendLog(`[cover-images] raw=${tavilyImageUrls.size} tried=${imageUrls.length} downloaded=${imageResults.filter(Boolean).length} added=${candidates.length} first=${imageUrls.slice(0, 2).join(' | ')}`);
   }
 
   const fetchable = candidates.length >= limit ? [] : selected.filter(page => !extractSteamAppIds([{ url: page.url }]).length);

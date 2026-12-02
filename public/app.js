@@ -2775,7 +2775,7 @@ function renderCoverDrawer() {
             <span>${options.length} / 10</span>
           </div>
           <div class="cover-editor-actions">
-            <button class="btn btn-primary btn-sm" type="button" data-action="cover-search" data-id="${game.id}" ${searchBusy || full || !tavilyReady ? 'disabled' : ''}>${icon(searchBusy ? 'refresh' : 'sparkles', searchBusy ? 'spin' : '')}${searchBusy ? '搜索中…' : (tavilyReady ? 'AI 网络搜索 1–5 张' : '需先配置 AI 搜索 Key')}</button>
+            <button class="btn btn-primary btn-sm" type="button" data-action="cover-search" data-id="${game.id}" ${searchBusy || full || !tavilyReady ? 'disabled' : ''}>${icon(searchBusy ? 'refresh' : 'sparkles', searchBusy ? 'spin' : '')}${searchBusy ? '搜索中…' : (tavilyReady ? 'AI 网络搜索，最多 8 张' : '需先配置 AI 搜索 Key')}</button>
             <button class="btn btn-ghost btn-sm" type="button" data-action="cover-upload" data-id="${game.id}" ${uploadBusy || full ? 'disabled' : ''}>${icon(uploadBusy ? 'refresh' : 'upload', uploadBusy ? 'spin' : '')}${uploadBusy ? '上传中…' : '上传本地图片'}</button>
           </div>
           <div class="cover-editor-note">${tavilyReady ? 'AI 网络搜索：每次替换上一次的联网候选并刷新结果；本地上传和当前封面会保留。' : '联网搜索使用 AI 网络搜索。请先在 设置 → 封面搜索 填写 AI 搜索 Key；本地上传和封面库管理仍可用。'}和当前封面重复的图会跳过。封面库最多 10 个，可随意删除。</div>

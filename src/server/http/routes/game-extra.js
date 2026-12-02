@@ -119,9 +119,9 @@ async function handleGameExtraRoutes({
         ? 'AI 网络搜索已刷新，新增 ' +
           added.length +
           ' 张' +
-          (candidates.timedOut ? '（已到 20 秒上限）' : '')
+          (candidates.timedOut ? '（已到 30 秒上限）' : '')
         : candidates.timedOut
-          ? 'AI 网络搜索超过 20 秒，已停止等待；这次没有找到新的候选图'
+          ? 'AI 网络搜索超过 30 秒，已停止等待；这次没有找到新的候选图'
           : candidates.duplicateCount > 0
             ? '搜索到的封面和当前封面/封面库重复，已跳过；这不是网络故障。删除旧候选后再试即可。'
             : '搜索到了页面，但没有找到符合可信源和清晰度要求的新封面。',
