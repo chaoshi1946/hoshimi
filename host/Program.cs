@@ -535,8 +535,6 @@ internal sealed class LauncherForm : Form
     {
         if (WindowState == FormWindowState.Maximized) return;
         _windowedBounds = ClampWindowedBounds(preserveSavedBounds ? _windowedBounds : Bounds);
-        screen ??= ScreenFromWindowedBounds();
-        MaximizedBounds = screen.WorkingArea;
         WindowState = FormWindowState.Maximized;
         ApplyWindowChromeState();
     }
@@ -661,6 +659,16 @@ internal sealed class LauncherForm : Form
     [DllImport("user32.dll")]
     private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MINMAXINFO
+    {
+        public Point ptReserved;
+        public Point ptMaxSize;
+        public Point ptMaxPosition;
+        public Point ptMinTrackSize;
+        public Point ptMaxTrackSize;
+    }
+
     private void SetFullscreen(bool fullscreen)
     {
         if (fullscreen)
@@ -725,9 +733,29 @@ internal sealed class LauncherForm : Form
 
     protected override void WndProc(ref Message m)
     {
+        const int WM_GETMINMAXINFO = 0x24;
         const int WM_NCHITTEST = 0x84;
         const int WM_NCLBUTTONDBLCLK = 0xA3;
         const int HTCLIENT = 1;
+
+        if (m.Msg == WM_GETMINMAXINFO)
+        {
+            base.WndProc(ref m);
+            try
+            {
+                MINMAXINFO info = Marshal.PtrToStructure<MINMAXINFO>(m.LParam);
+                Screen screen = Screen.FromControl(this) ?? Screen.PrimaryScreen!;
+                Rectangle work = screen.WorkingArea;
+                Rectangle screenBounds = screen.Bounds;
+                info.ptMaxPosition = new Point(
+                    Math.Max(0, work.Left - screenBounds.Left),
+                    Math.Max(0, work.Top - screenBounds.Top));
+                info.ptMaxSize = new Point(work.Width, work.Height);
+                Marshal.StructureToPtr(info, m.LParam, false);
+            }
+            catch { }
+            return;
+        }
 
         if (m.Msg == WM_NCLBUTTONDBLCLK)
         {
