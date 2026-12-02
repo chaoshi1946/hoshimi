@@ -1064,9 +1064,33 @@ function renderAcquisitionPage() {
           </div>
         </div>
         <div class="acq2-root-grid">${rootRows}</div>
-        <p class="acq2-hint">扫描时只处理一级子文件夹；库目录外的内容不参与扫描。</p>
+        <p class="acq2-hint">扫描时只处理一级子文件夹；库目录外的自由选择不会被标记失效。</p>
         <div class="acq2-root-actions">
           <button class="btn btn-soft btn-sm acq2-confirm" type="button" data-action="acq-add-root">${icon('plus')}添加文件夹</button>
+        </div>
+      </section>
+
+      <section class="acq2-block acq2-free">
+        <div class="acq2-block-head">
+          <div>
+            <span class="acq2-tool-eyebrow">LOCAL</span>
+            <h2>自由选择</h2>
+          </div>
+          <span class="acq2-tool-meta">本地游戏文件夹</span>
+        </div>
+        <input type="hidden" id="acqLocalPath">
+        <button class="acq2-free-picker" id="acqLocalPicker" type="button" data-action="acq-browse-local" title="选择游戏文件夹">
+          <span class="acq2-free-picker-icon">${icon('folder')}</span>
+          <span class="acq2-free-picker-copy">
+            <b id="acqLocalPathLabel">选择一个包含游戏的文件夹</b>
+            <small id="acqLocalPathNote">点击选择；支持包含 exe、README 的目录</small>
+          </span>
+          <span class="acq2-free-picker-cta">浏览</span>
+        </button>
+        <p class="acq2-hint">选中后点「添加本地游戏」；也可以直接点按钮，先选择再添加。</p>
+        <div class="acq2-free-actions">
+          <button class="btn btn-ghost btn-sm" type="button" data-action="acq-batch-local">${icon('grid')}批量选择</button>
+          <button class="btn btn-soft btn-sm acq2-confirm" id="acqLocalAddBtn" type="button" data-action="acq-add-local" title="选择文件夹并立即添加">${icon('plus')}添加本地游戏</button>
         </div>
       </section>
 
@@ -1203,6 +1227,35 @@ function openAcquisitionPage() {
   loadAcquisition();
 }
 
+async function addLocalGamePath(folderPath, { silent = false } = {}) {
+  const path = String(folderPath || '').trim();
+  if (!path) { toast('先选择一个游戏文件夹', 'warn'); return false; }
+  try {
+    await api('/api/games', { method: 'POST', body: { path } });
+  } catch (err) {
+    if (err.code === 'GAME_CONFLICT' && err.details && Array.isArray(err.details.conflicts)) {
+      const conflicts = err.details.conflicts.slice(0, 6).map(item => ({
+        name: item.name,
+        reasons: (item.reasons || []).slice(0, 4)
+      }));
+      const ok = await confirmDialog({
+        title: '检测到可能重复的游戏',
+        text: '这个文件夹可能已经在库里，或与已有游戏是同一部。覆盖会移除旧的库索引，不会删除旧游戏文件。',
+        details: conflicts,
+        confirmText: '覆盖并添加',
+        danger: true
+      });
+      if (!ok) return false;
+      await api('/api/games', { method: 'POST', body: { path, overwrite: true } });
+    } else {
+      throw err;
+    }
+  }
+  await refreshState({ silent: true });
+  if (!silent) toast('已添加本地游戏', 'success');
+  return true;
+}
+
 async function refreshDownloadTasks() {
   await loadAcquisition();
 }
@@ -1238,6 +1291,91 @@ async function removeAcqRoot(root) {
     toast('已从主文件夹移除文件夹', 'success');
   } catch (err) {
     toast(err.message, 'error');
+  }
+}
+
+async function browseAcqLocal() {
+  try {
+    const picked = await api('/api/dialog/folder', { method: 'POST', body: { title: '选择游戏文件夹', initialDir: state.settings.root || '' } });
+    if (!picked.path) return;
+    const input = $('#acqLocalPath');
+    if (input) input.value = picked.path;
+    syncAcqLocalAction();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+function syncAcqLocalAction() {
+  const input = $('#acqLocalPath');
+  const button = $('#acqLocalAddBtn');
+  if (!input || !button) return;
+  const hasPath = !!input.value.trim();
+  button.title = hasPath ? '按当前路径直接添加' : '选择文件夹并立即添加';
+  const picker = $('#acqLocalPicker');
+  const label = $('#acqLocalPathLabel');
+  const note = $('#acqLocalPathNote');
+  if (picker) picker.classList.toggle('has-path', hasPath);
+  if (label) label.textContent = hasPath ? input.value.trim() : '选择一个包含游戏的文件夹';
+  if (note) note.textContent = hasPath ? '已选择，点「添加本地游戏」加入' : '点击选择；支持包含 exe、README 的目录';
+}
+
+async function addAcqLocal() {
+  const input = $('#acqLocalPath');
+  if (!input) return;
+  let folderPath = input.value.trim();
+  if (!folderPath) {
+    try {
+      const picked = await api('/api/dialog/folder', { method: 'POST', body: { title: '选择游戏文件夹', initialDir: state.settings.root || '' } });
+      if (!picked.path) return;
+      folderPath = picked.path;
+      input.value = folderPath;
+      syncAcqLocalAction();
+    } catch (err) {
+      toast(err.message, 'error');
+      return;
+    }
+  }
+  const ok = await addLocalGamePath(folderPath);
+  if (ok) {
+    input.value = '';
+    syncAcqLocalAction();
+  }
+}
+
+async function batchAcqLocal() {
+  if (state.busy.batchLocal) return;
+  state.busy.batchLocal = true;
+  try {
+    const picked = await api('/api/dialog/folders', {
+      method: 'POST',
+      body: { title: '选择游戏文件夹（可多选）' }
+    });
+    const paths = Array.isArray(picked.paths) ? picked.paths : [];
+    if (!paths.length) return;
+    toast(`已选择 ${paths.length} 个文件夹，正在导入…`, 'info', 5000);
+    let added = 0;
+    let skipped = 0;
+    for (const folderPath of paths) {
+      try {
+        if (await addLocalGamePath(folderPath, { silent: true })) added++;
+        else skipped++;
+      } catch (err) {
+        skipped++;
+        toast(err.message, 'error');
+      }
+    }
+    await refreshState({ silent: true });
+    toast(
+      added
+        ? `批量导入完成：新增 ${added} 个${skipped ? `，跳过 ${skipped} 个` : ''}`
+        : `没有新增游戏${skipped ? `，跳过 ${skipped} 个` : ''}`,
+      added ? 'success' : 'info'
+    );
+  } catch (err) {
+    toast(err.message, 'error');
+  } finally {
+    state.busy.batchLocal = false;
   }
 }
 
@@ -1305,6 +1443,7 @@ function renderView() {
   if (state.tab === 'acquisition') {
     updatePageCount(acqRoots().length);
     view.innerHTML = renderAcquisitionPage();
+    syncAcqLocalAction();
     syncAcqTargetUi();
     return;
   }
@@ -2020,7 +2159,7 @@ function renderEmptyLibrary() {
       </p>
       <div class="empty-actions">
         <button class="btn btn-primary" type="button" data-action="scan">${icon('refresh')}扫描库目录</button>
-        <button class="btn btn-ghost" type="button" data-action="acq-add-root">${icon('plus')}添加文件夹</button>
+        <button class="btn btn-ghost" type="button" data-action="open-add">${icon('plus')}手动添加</button>
         <button class="btn btn-ghost" type="button" data-action="open-settings">${icon('settings')}设置</button>
       </div>
       <div class="empty-root ${rootMissing ? 'bad' : ''}">
@@ -3019,7 +3158,7 @@ function renderSettingsModal() {
               <button class="btn btn-ghost btn-sm" type="button" data-action="settings-choose-root">${icon('folder')}选择</button>
             </div>
           </div>
-          <div class="settings-note">每个一级子文件夹视为一部游戏。</div>
+          <div class="settings-note">每个一级子文件夹视为一部游戏。也可以在「获取游戏」页自由选择任意目录添加。</div>
         </section>
       </div>`;
   } else if (activeTab === 'ai') {
@@ -4022,11 +4161,24 @@ async function handleAction(action, el, event) {
     case 'scan':
       await startScan();
       break;
+    case 'open-add':
+      closeMenu();
+      openAcquisitionPage();
+      break;
     case 'acq-add-root':
       await addAcqRoot();
       break;
     case 'acq-remove-root':
       await removeAcqRoot(el.dataset.path);
+      break;
+    case 'acq-browse-local':
+      await browseAcqLocal();
+      break;
+    case 'acq-add-local':
+      await addAcqLocal();
+      break;
+    case 'acq-batch-local':
+      await batchAcqLocal();
       break;
     case 'acq-browse-target':
       await browseAcqTarget();
@@ -4375,6 +4527,11 @@ function onDocumentInput(event) {
   if (target.id === 'searchInput') {
     state.query = target.value;
     debouncedRenderView();
+    return;
+  }
+
+  if (target.id === 'acqLocalPath') {
+    syncAcqLocalAction();
     return;
   }
 
