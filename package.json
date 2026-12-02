@@ -2,18 +2,24 @@
   "name": "hoshimi",
   "version": "1.1.0",
   "private": true,
-  "description": "Hoshimi / 星见 — local galgame library and launcher",
+  "main": "electron/main.js",
+  "description": "Hoshimi / 鏄熻 鈥?local galgame library and launcher",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "start": "node server.js",
+    "desktop": "electron .",
     "dev": "node server.js --no-open",
-    "package": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1",
+    "package": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-desktop.ps1",
+    "package:desktop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-desktop.ps1",
     "build:installer": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-installer.ps1",
     "build:host": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-host.ps1",
     "prepare:runtime": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-runtime.ps1",
-    "prepare": "npm run build:host && npm run prepare:runtime",
     "test": "node --test tests/api.test.js tests/unit/utilities.test.js tests/unit/text-decoder.test.js tests/unit/identity.test.js tests/unit/entry-scoring.test.js tests/unit/folder-scanner.test.js tests/unit/conflicts.test.js tests/unit/game-model.test.js tests/unit/json-game-repository.test.js tests/unit/json-collection-repository.test.js tests/unit/settings-defaults.test.js tests/unit/json-download-repository.test.js tests/unit/scan-job.test.js tests/unit/game-entry.test.js tests/unit/game-factory.test.js tests/unit/launch-spec.test.js tests/unit/launch-service.test.js tests/unit/update-game.test.js tests/unit/delete-game.test.js tests/unit/scan-discovery.test.js tests/unit/scan-detection.test.js tests/unit/scan-rescore.test.js tests/unit/mark-missing.test.js tests/unit/refresh-game.test.js tests/unit/prepare-new-game.test.js tests/unit/game-presenter.test.js tests/unit/settings-presenter.test.js tests/unit/collection-download-presenters.test.js tests/unit/state-presenter.test.js tests/unit/http-helpers.test.js tests/unit/collection-routes.test.js tests/unit/settings-routes.test.js tests/unit/root-routes.test.js tests/unit/scan-routes.test.js tests/unit/game-routes.test.js tests/unit/download-routes.test.js tests/unit/download-action-routes.test.js tests/unit/deepseek-client.test.js tests/unit/enrich-games.test.js tests/unit/cover-service.test.js tests/unit/request-handler.test.js tests/unit/ai-prompts.test.js tests/unit/vndb-client.test.js tests/unit/web-search.test.js tests/unit/evidence.test.js tests/unit/create-download-task.test.js tests/unit/download-model.test.js tests/unit/route-probe.test.js tests/unit/image-search.test.js tests/unit/download-tools.test.js tests/unit/ai-context.test.js tests/unit/cover-search-planner.test.js tests/unit/game-extra-routes.test.js tests/unit/cover-search-service.test.js tests/unit/download-engine.test.js tests/unit/windows-shell.test.js tests/unit/add-local-games.test.js"
+  },
+  "devDependencies": {
+    "electron": "^44.7.0",
+    "rcedit": "^5.0.2"
   }
 }

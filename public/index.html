@@ -5,11 +5,42 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <title>星见 · Galgame Library</title>
-  <script>try{var t=localStorage.getItem('hoshimi-theme');var q=new URLSearchParams(location.search).get('theme');if(q==='light'||q==='dark')t=q;document.documentElement.dataset.theme=t==='light'?'light':'dark';}catch(e){document.documentElement.dataset.theme='dark';}</script>
+  <script>try{var t=localStorage.getItem('hoshimi-theme');var q=new URLSearchParams(location.search).get('theme');if(q==='light'||q==='dark')t=q;document.documentElement.dataset.theme=t==='light'?'light':'dark';if(window.hoshimiHost)document.documentElement.classList.add('desktop-shell');}catch(e){document.documentElement.dataset.theme='dark';if(window.hoshimiHost)document.documentElement.classList.add('desktop-shell');}</script>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+  <div class="desktop-titlebar" id="desktopTitlebar">
+    <button class="tb-sidebar" id="sidebarToggle" type="button" title="收起侧边栏" aria-label="收起侧边栏">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M9 4v16M15 9l-3 3 3 3"/></svg>
+    </button>
+    <div class="tb-menus">
+      <div class="tb-menu" data-tb-menu="app">
+        <button class="tb-menu-trigger" type="button">应用</button>
+        <div class="tb-menu-pop">
+          <button type="button" data-tb-action="settings"><span>设置</span><kbd>Ctrl+,</kbd></button>
+          <button type="button" data-tb-action="about"><span>关于星见</span></button>
+          <div class="tb-menu-sep"></div>
+          <button type="button" data-tb-action="quit"><span>退出</span><kbd>Alt+F4</kbd></button>
+        </div>
+      </div>
+      <div class="tb-menu" data-tb-menu="edit">
+        <button class="tb-menu-trigger" type="button">编辑</button>
+        <div class="tb-menu-pop">
+          <button type="button" data-tb-edit="undo"><span>撤销</span><kbd>Ctrl+Z</kbd></button>
+          <button type="button" data-tb-edit="redo"><span>重做</span><kbd>Ctrl+Y</kbd></button>
+          <div class="tb-menu-sep"></div>
+          <button type="button" data-tb-edit="cut"><span>剪切</span><kbd>Ctrl+X</kbd></button>
+          <button type="button" data-tb-edit="copy"><span>复制</span><kbd>Ctrl+C</kbd></button>
+          <button type="button" data-tb-edit="paste"><span>粘贴</span><kbd>Ctrl+V</kbd></button>
+          <button type="button" data-tb-edit="delete"><span>删除</span><kbd>Delete</kbd></button>
+          <button type="button" data-tb-edit="selectAll"><span>全选</span><kbd>Ctrl+A</kbd></button>
+        </div>
+      </div>
+    </div>
+    <div class="tb-drag"></div>
+  </div>
+  <div class="tb-menu-scrim" id="tbMenuScrim"></div>
   <svg class="svg-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/></symbol>

@@ -202,6 +202,15 @@ async function api(path, options = {}) {
 }
 
 function postNative(action) {
+  if (window.hoshimiHost?.windowAction) {
+    try {
+      window.hoshimiHost.windowAction(action);
+      return true;
+    } catch {
+      toast('窗口控制发送失败', 'error');
+      return false;
+    }
+  }
   const bridge = window.chrome && window.chrome.webview;
   if (!bridge) {
     toast('窗口控制只在 Hoshimi.exe 中可用', 'warn');
@@ -220,6 +229,64 @@ function postNative(action) {
 // 启动
 // ---------------------------------------------------------------------------
 
+function initDesktopTitlebar() {
+  if (!document.documentElement.classList.contains('desktop-shell')) return;
+  const bar = $('#desktopTitlebar');
+  const scrim = $('#tbMenuScrim');
+  if (!bar) return;
+
+  const closeMenus = () => {
+    document.querySelectorAll('.tb-menu.is-open').forEach(menu => menu.classList.remove('is-open'));
+    scrim?.classList.remove('is-open');
+  };
+  const openMenu = menu => {
+    const wasOpen = menu.classList.contains('is-open');
+    closeMenus();
+    if (!wasOpen) {
+      menu.classList.add('is-open');
+      scrim?.classList.add('is-open');
+    }
+  };
+
+  bar.querySelectorAll('.tb-menu').forEach(menu => {
+    const trigger = menu.querySelector('.tb-menu-trigger');
+    trigger?.addEventListener('click', event => {
+      event.stopPropagation();
+      openMenu(menu);
+    });
+  });
+
+  scrim?.addEventListener('click', closeMenus);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closeMenus();
+  });
+
+  bar.querySelectorAll('[data-tb-action]').forEach(button => {
+    button.addEventListener('click', () => {
+      const action = button.dataset.tbAction;
+      closeMenus();
+      if (action === 'settings') openSettings();
+      else if (action === 'about') toast('星见 HOSHIMI v1.1.0 · 本地 Galgame 管理器', 'info');
+      else if (action === 'quit') postNative('close');
+    });
+  });
+
+  bar.querySelectorAll('[data-tb-edit]').forEach(button => {
+    button.addEventListener('click', () => {
+      const action = button.dataset.tbEdit;
+      closeMenus();
+      if (window.hoshimiHost?.edit) {
+        window.hoshimiHost.edit(action);
+        return;
+      }
+      const commands = { undo: 'undo', redo: 'redo', cut: 'cut', copy: 'copy', paste: 'paste', delete: 'delete', selectAll: 'selectAll' };
+      if (document.execCommand && commands[action]) document.execCommand(commands[action]);
+    });
+  });
+
+  $('#sidebarToggle')?.addEventListener('click', () => toggleUserSidebar());
+}
+
 function init() {
   try {
     const params = new URLSearchParams(location.search);
@@ -235,6 +302,7 @@ function init() {
     if (params.get('q')) state.query = params.get('q');
   } catch {}
   bindEvents();
+  initDesktopTitlebar();
   boot();
 }
 
@@ -248,9 +316,13 @@ function applyThemeUI() {
     btn.setAttribute('aria-label', label);
     btn.setAttribute('aria-pressed', String(light));
   }
-  const bridge = window.chrome && window.chrome.webview;
-  if (bridge) {
-    try { bridge.postMessage({ type: 'hoshimi-window', action: 'theme', theme: light ? 'light' : 'dark' }); } catch {}
+  if (window.hoshimiHost?.setTheme) {
+    try { window.hoshimiHost.setTheme(light); } catch {}
+  } else {
+    const bridge = window.chrome && window.chrome.webview;
+    if (bridge) {
+      try { bridge.postMessage({ type: 'hoshimi-window', action: 'theme', theme: light ? 'light' : 'dark' }); } catch {}
+    }
   }
 }
 
