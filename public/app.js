@@ -657,6 +657,7 @@ function getFiltered() {
         g.name,
         g.originalTitle,
         gameCompanies(g).join(' '),
+        g.edition || '',
         g.description,
         g.folderName,
         (g.tags || []).join(' '),
@@ -1791,6 +1792,7 @@ function renderGamePageArchive(game) {
             ${game.originalTitle
               ? `<div class="gps-vault-original">${esc(game.originalTitle)}${releaseYearMarkup(game.releaseYear)}</div>`
               : (game.releaseYear ? `<div class="gps-vault-original">${releaseYearMarkup(game.releaseYear)}</div>` : '')}
+            ${game.edition ? `<div class="gps-vault-edition">${esc(game.edition)}</div>` : ''}
             <div class="gps-vault-tags">${c.tags}</div>
           </div>
           <div class="gps-vault-command">
@@ -1820,6 +1822,7 @@ function renderGamePageArchive(game) {
           <div class="gps-vault-fields">
             <div><span>原名</span><b title="${esc(game.originalTitle || '')}">${esc(game.originalTitle || '—')}</b></div>
             <div><span>会社</span><b title="${esc(c.companies.join(' / '))}">${esc(c.companies.join(' / ') || '—')}</b></div>
+            <div><span>版本</span><b title="${esc(game.edition || '')}">${esc(game.edition || '—')}</b></div>
             <div><span>封面来源</span><b>${esc(c.coverCredit)}</b></div>
             <div><span>AI 来源</span><b title="${esc(c.aiSourcesTitle)}">${esc(c.descriptionSource)}</b></div>
             <div><span>AI 置信度</span><b>${esc(c.confidence)}</b></div>
@@ -2207,6 +2210,7 @@ function makeDraft(game) {
     originalTitle: game.originalTitle || '',
     releaseYear: game.releaseYear ? String(game.releaseYear) : '',
     companiesText: gameCompanies(game).join(' / '),
+    edition: game.edition || '',
     description: game.description || '',
     tagsText: (game.tags || []).join(' / '),
     entry: game.entry || '',
@@ -2454,12 +2458,16 @@ function renderDataDrawer() {
               <label>会社</label>
               <input class="input" data-field="companiesText" value="${esc(draft.companiesText)}" maxlength="500" placeholder="多个会社用 / 或、分隔">
             </div>
+            <div class="field drawer-edition-field">
+              <label>版本</label>
+              <input class="input" data-field="edition" value="${esc(draft.edition)}" maxlength="40" placeholder="例如 重置版、重制版；无法确认就留空">
+            </div>
           </div>
 
           <div class="section">
             <div class="section-head">
               <div class="section-title">${icon('edit')}简介<span class="required-star" title="必填">*</span></div>
-              <button class="btn btn-soft btn-sm drawer-ai-inline" type="button" data-action="enrich" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="AI 补全会覆盖名称 / 原名 / 发行年份 / 会社 / 简介 / 标签">${icon(aiBusy ? 'refresh' : 'sparkles', aiBusy ? 'spin' : '')}${aiBusy ? '补全中…' : 'AI 补全资料'}</button>
+              <button class="btn btn-soft btn-sm drawer-ai-inline" type="button" data-action="enrich" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="AI 补全会覆盖名称 / 原名 / 发行年份 / 会社 / 版本 / 简介 / 标签">${icon(aiBusy ? 'refresh' : 'sparkles', aiBusy ? 'spin' : '')}${aiBusy ? '补全中…' : 'AI 补全资料'}</button>
             </div>
             <div class="field">
               <textarea class="textarea" data-field="description" maxlength="2000" placeholder="写一句简介，或让 DeepSeek 根据文件夹内容补全…">${esc(draft.description)}</textarea>
@@ -2676,6 +2684,7 @@ async function saveDrawer({ silent = false } = {}) {
         name: draft.name.trim(),
         originalTitle: draft.originalTitle.trim(),
         companies: parseTags(draft.companiesText),
+        edition: draft.edition.trim(),
         releaseYear: releaseYear ? Number(releaseYear) : null,
         description: draft.description.trim(),
         tags: parseTags(draft.tagsText),

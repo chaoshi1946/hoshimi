@@ -53,6 +53,7 @@ test('applyAiResults respects user edits, low confidence, and sources', () => {
           description: 'Description',
           releaseYear: 2019,
           companies: ['AliceSoft', 'AliceSoft', 'Eushully'],
+          edition: '重制版',
           tags: ['tag', 'tag', 'second'],
           confidence: 0.8,
           matched: true,
@@ -69,6 +70,7 @@ test('applyAiResults respects user edits, low confidence, and sources', () => {
   assert.equal(target.description, 'Description');
   assert.equal(target.releaseYear, 2019);
   assert.deepEqual(target.companies, ['AliceSoft']);
+  assert.equal(target.edition, '重制版');
   assert.deepEqual(target.tags, ['tag', 'second']);
   assert.equal(target.ai.at, 10);
   assert.equal(target.ai.confidence, 0.8);

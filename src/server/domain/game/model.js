@@ -119,6 +119,7 @@ function normalizeGame(game) {
       .map((company) => company.trim().slice(0, 60))
       .filter(Boolean)
       .slice(0, 12),
+    edition: typeof game.edition === 'string' ? game.edition.trim().slice(0, 40) : '',
     description: game.description || '',
     tags: Array.isArray(game.tags)
       ? game.tags.filter((tag) => typeof tag === 'string').slice(0, 12)
@@ -144,6 +145,7 @@ function normalizeGame(game) {
       entry: !!game.userEdited?.entry,
       releaseYear: !!game.userEdited?.releaseYear,
       companies: !!game.userEdited?.companies,
+      edition: !!game.userEdited?.edition,
     },
     knownApp: !!game.knownApp,
     knownName: game.knownName || '',
