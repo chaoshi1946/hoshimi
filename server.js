@@ -606,6 +606,9 @@ const downloadEngine = createDownloadEngine({
   friendlyError,
   normalizeForMatch,
   createDownloadTaskUseCase,
+  chooseDownloadRoutes,
+  startPinnedProxy,
+  closeRouteProxy,
 });
 const { stopDownloadRuntime, pumpDownloads, createDownloadTask, resolveDownloadConflict } = downloadEngine;
 

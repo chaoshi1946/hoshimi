@@ -26,6 +26,9 @@ function createDownloadEngine({
   friendlyError,
   normalizeForMatch,
   createDownloadTaskUseCase,
+  chooseDownloadRoutes,
+  startPinnedProxy,
+  closeRouteProxy,
 }) {
   let downloads = getDownloads();
   const downloadRuntimes = new Map();
