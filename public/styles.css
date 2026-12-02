@@ -4219,3 +4219,18 @@ html.desktop-shell .tb-menu-pop button:focus-visible {
   outline: none !important;
   outline-offset: 0 !important;
 }
+/* Keep the brand row from growing while the rail narrows; wrapping here used to push the nav down mid-animation. */
+.brand {
+  flex: 0 0 46px;
+  height: 46px;
+  min-height: 46px;
+  overflow: hidden;
+}
+.brand-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.brand-text strong { white-space: nowrap; }
+.version, .ai-label { white-space: nowrap; overflow: hidden; }
