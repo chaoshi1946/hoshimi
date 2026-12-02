@@ -4234,3 +4234,18 @@ html.desktop-shell .tb-menu-pop button:focus-visible {
 }
 .brand-text strong { white-space: nowrap; }
 .version, .ai-label { white-space: nowrap; overflow: hidden; }
+/* Keep the brand mark and footer divider on the same vertical anchor in both rail states. */
+body.sidebar-collapsed .brand-mark {
+  width: 42px;
+  height: 42px;
+  margin: 0;
+  border-radius: 14px;
+}
+body.sidebar-collapsed .brand-mark svg {
+  width: 26px;
+  height: 26px;
+}
+body.sidebar-collapsed .version {
+  display: block;
+  visibility: hidden;
+}
