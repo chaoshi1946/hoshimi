@@ -4267,3 +4267,24 @@ body.sidebar-collapsed .version-short { display: inline; }
   pointer-events: none;
   transition: opacity 160ms ease, transform 160ms ease;
 }
+/* The logo is an interactive home button. */
+button.brand {
+  appearance: none;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.brand:hover .brand-mark {
+  border-color: rgba(196, 181, 253, 0.42);
+}
+html[data-theme="light"] button.brand:hover .brand-mark {
+  border-color: rgba(110, 86, 198, 0.3);
+}
+button.brand:focus,
+button.brand:focus-visible {
+  outline: none;
+}

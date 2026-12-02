@@ -4270,6 +4270,9 @@ async function handleAction(action, el, event) {
     case 'page-back':
       closeGamePage();
       break;
+    case 'home':
+      await goHome();
+      break;
     case 'launch':
       closeMenu();
       await launchGame(el.dataset.id);
@@ -4710,6 +4713,30 @@ function onContextMenu(event) {
 // ---------------------------------------------------------------------------
 // 基础切换
 // ---------------------------------------------------------------------------
+
+async function goHome() {
+  closeMenu();
+  if (state.drawerId) closeDrawerForce();
+  const alreadyOnAll = state.tab === 'all' && !state.pageGameId;
+  if (alreadyOnAll) {
+    await refreshState({ silent: true });
+    const main = $('.main');
+    if (main) main.scrollTo({ top: 0, behavior: 'smooth' });
+    toast('已刷新全部游戏', 'success');
+    return;
+  }
+  if (state.tab === 'acquisition') stopAcqPolling();
+  state.tab = 'all';
+  state.collectionId = null;
+  state.pageGameId = null;
+  if (location.hash && location.hash !== '#/' && location.hash !== '#') {
+    history.replaceState({}, '', '#/');
+  }
+  renderChrome();
+  renderView();
+  const main = $('.main');
+  if (main) main.scrollTo({ top: 0, behavior: 'smooth' });
+}
 
 function setTab(tab) {
   const wasPage = !!state.pageGameId;
