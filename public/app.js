@@ -2044,6 +2044,11 @@ function metadataMissingFields(game) {
   if (!String(game.description || '').trim()) missing.push('简介');
   if (!Array.isArray(game.tags) || !game.tags.some(tag => String(tag || '').trim())) missing.push('标签');
   if (!game.releaseYear) missing.push('发行年');
+  return missing;
+}
+
+function enrichMissingFields(game) {
+  const missing = metadataMissingFields(game);
   if (!gameCompanies(game).length) missing.push('会社');
   return missing;
 }
@@ -2405,7 +2410,7 @@ function renderDataDrawer() {
   const aiBusy = state.busy.enrich;
   const saveBusy = state.busy.save;
   const hasKey = !!(state.settings.deepseek && state.settings.deepseek.hasKey);
-  const missingFields = metadataMissingFields(game);
+  const missingFields = enrichMissingFields(game);
   const canLaunch = !!draft.entry && selectedEntryExists && game.folderExists && !game.running;
 
   const entryRows = entryCandidates.length
@@ -2817,7 +2822,7 @@ async function enrichGame(id) {
 async function enrichGameMissing(id) {
   const game = state.games.find(g => g.id === id);
   if (!game) return;
-  if (!metadataMissingFields(game).length) {
+  if (!enrichMissingFields(game).length) {
     toast('这部游戏没有缺少的资料', 'info');
     return;
   }
