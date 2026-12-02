@@ -4384,6 +4384,13 @@ html[data-theme="light"] .gps-vault-repair.warn { color: #a45f18; }
 
 .repair-batch-btn { height: 30px; padding: 0 10px; font-size: 10.5px; flex: none; }
 
-.drawer-intro-head { justify-content: flex-start; flex-wrap: nowrap; }
-.drawer-ai-missing { margin-left: 10px; }
-.drawer-ai-full { margin-left: auto; }
+.drawer-intro-head { justify-content: space-between; flex-wrap: nowrap; }
+.drawer-ai-actions {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  flex-wrap: nowrap;
+}
+.drawer-ai-actions .btn { width: auto; justify-content: center; }

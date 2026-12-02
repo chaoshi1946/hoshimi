@@ -2482,8 +2482,10 @@ function renderDataDrawer() {
           <div class="section">
             <div class="section-head drawer-intro-head">
               <div class="section-title">${icon('edit')}简介<span class="required-star" title="必填">*</span></div>
-              ${missingFields.length ? `<button class="btn btn-ghost btn-sm drawer-ai-inline drawer-ai-missing" type="button" data-action="enrich-missing" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="只补全缺少的资料，不覆盖已有内容">${icon('plus')}AI 补缺</button>` : ''}
-              <button class="btn btn-soft btn-sm drawer-ai-inline drawer-ai-full" type="button" data-action="enrich" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="AI 补全会覆盖名称 / 原名 / 发行年份 / 会社 / 简介 / 标签">${icon(aiBusy ? 'refresh' : 'sparkles', aiBusy ? 'spin' : '')}${aiBusy ? '补全中…' : 'AI 补全资料'}</button>
+              <div class="drawer-ai-actions">
+                ${missingFields.length ? `<button class="btn btn-ghost btn-sm drawer-ai-inline" type="button" data-action="enrich-missing" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="只补全缺少的资料，不覆盖已有内容">${icon('plus')}AI 补缺</button>` : ''}
+                <button class="btn btn-soft btn-sm drawer-ai-inline" type="button" data-action="enrich" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="AI 补全会覆盖名称 / 原名 / 发行年份 / 会社 / 简介 / 标签">${icon(aiBusy ? 'refresh' : 'sparkles', aiBusy ? 'spin' : '')}${aiBusy ? '补全中…' : 'AI 补全资料'}</button>
+              </div>
             </div>
             <div class="field">
               <textarea class="textarea" data-field="description" maxlength="2000" placeholder="写一句简介，或让 DeepSeek 根据文件夹内容补全…">${esc(draft.description)}</textarea>
