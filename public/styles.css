@@ -871,7 +871,6 @@ html[data-theme="light"] .release-year b { text-shadow: 0 0 10px rgba(110, 86, 1
 .gps-vault-folder-row:hover { background: linear-gradient(90deg, rgba(196, 181, 253, 0.16), rgba(196, 181, 253, 0.035)); border-color: rgba(196, 181, 253, 0.38); }
 .gps-vault-side-actions { display: flex; flex-direction: column; gap: 7px; margin-top: auto; padding-top: 18px; }
 .gps-vault-side-actions .btn { width: 100%; justify-content: center; }
-.gps-vault-side-hint { color: var(--faint); font-size: 9.5px; line-height: 1.6; text-align: center; }
 @media (max-width: 1080px) {
   .gps-vault-page { height: auto; min-height: 100%; overflow: visible; }
   .gps-vault-body { display: block; overflow: visible; }
@@ -2692,7 +2691,6 @@ html[data-theme="light"] .gps-vault-folder-row { background: linear-gradient(90d
 html[data-theme="light"] .gps-vault-folder-row span { color: var(--muted); }
 html[data-theme="light"] .gps-vault-folder-row b { color: var(--text); }
 html[data-theme="light"] .gps-vault-folder-row:hover { background: linear-gradient(90deg, rgba(110, 86, 198, 0.16), rgba(110, 86, 198, 0.035)); border-color: rgba(110, 86, 198, 0.34); }
-html[data-theme="light"] .gps-vault-side-hint { color: var(--faint); }
 html[data-theme="light"] .boot { background: radial-gradient(80% 80% at 50% 40%, #fcf8f0, #eee7da 70%); }
 html[data-theme="light"] .boot-name { color: #2b2433; }
 html[data-theme="light"] .boot-sub { color: var(--faint); }

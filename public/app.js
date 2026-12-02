@@ -1848,7 +1848,6 @@ function renderGamePageArchive(game) {
             <button class="btn btn-soft btn-sm" type="button" data-action="edit-drawer" data-id="${game.id}">${icon('edit')}编辑资料</button>
             <button class="btn btn-ghost btn-sm" type="button" data-action="open-cover-editor" data-id="${game.id}">${icon('image')}编辑封面</button>
             <button class="btn btn-ghost btn-sm" type="button" data-action="open-folder" data-id="${game.id}">${icon('folder')}打开文件夹</button>
-            <div class="gps-vault-side-hint">AI 补全在资料面板；封面在独立封面面板</div>
           </div>
         </aside>
       </div>
