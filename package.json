@@ -1,6 +1,6 @@
 {
   "name": "hoshimi",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "private": true,
   "main": "electron/main.js",
   "description": "Hoshimi / 鏄熻 鈥?local galgame library and launcher",

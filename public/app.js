@@ -394,7 +394,7 @@ function initDesktopTitlebar() {
       const action = button.dataset.tbAction;
       closeMenus();
       if (action === 'settings') openSettings();
-      else if (action === 'about') toast('星见 HOSHIMI v4.1.0 · 本地 Galgame 管理器', 'info');
+      else if (action === 'about') toast('星见 HOSHIMI v4.2.0 · 本地 Galgame 管理器', 'info');
       else if (action === 'devtools') {
         if (window.hoshimiHost?.openDevTools) window.hoshimiHost.openDevTools();
         else toast('开发者工具只在桌面端可用', 'info');
@@ -862,10 +862,9 @@ function renderChrome() {
 
   const runningScan = state.scanJob && state.scanJob.status === 'running';
   const scanBtn = $('#scanBtn');
-  const noRoots = acqRoots().length === 0;
   scanBtn.classList.toggle('is-running', !!runningScan);
-  scanBtn.disabled = noRoots || !!runningScan;
-  scanBtn.title = noRoots ? '还没有主目录，先添加一个' : '刷新库';
+  scanBtn.disabled = !!runningScan;
+  scanBtn.title = '刷新库';
   $('#scanBtnLabel').textContent = runningScan ? '扫描中…' : '刷新库';
 
   const searchInput = $('#searchInput');
@@ -1549,7 +1548,7 @@ function renderAcquisitionPage() {
       <div class="acq3-card-head">
         <div><span class="acq3-step-no">01</span><h2>库目录</h2></div>
         <div class="acq3-card-actions">
-          <button class="btn btn-ghost btn-sm" type="button" data-action="acq-fast-scan-library" ${state.fastScan?.status === 'running' || !roots.length ? 'disabled' : ''} title="${roots.length ? '' : '还没有主目录'}">${icon('search')}刷新主库</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-action="acq-fast-scan-library" ${state.fastScan?.status === 'running' ? 'disabled' : ''}>${icon('search')}刷新主库</button>
           <button class="btn btn-soft btn-sm" type="button" data-action="acq-add-root">${icon('plus')}添加目录</button>
         </div>
       </div>
@@ -4240,7 +4239,7 @@ function renderSettingsModal() {
             <p>所有配置只保存在本机。</p>
           </div>
           <nav class="settings-nav" aria-label="设置分类">${nav}</nav>
-          <div class="settings-side-foot">HOSHIMI v4.1.0 · LOCAL</div>
+          <div class="settings-side-foot">HOSHIMI v4.2.0 · LOCAL</div>
         </aside>
         <section class="settings-main">
           <header class="settings-main-head">
@@ -4971,6 +4970,9 @@ function renderImportModal() {
   const selectable = visible.filter(item => !busy && !item.imported && !item.existing);
   const allSelected = selectable.length > 0 && selectable.every(item => selection.has(item.id));
   const summary = state.importSummary;
+  const checkedGames = Number(job?.checkedGames) || 0;
+  const missingFolders = Number(job?.missingFolders) || 0;
+  const missingEntries = Number(job?.missingEntries) || 0;
   return `<div class="modal-layer">
     <div class="modal-backdrop" data-action="${running ? 'import-cancel' : 'import-close'}"></div>
     <div class="modal import-modal" role="dialog" aria-modal="true">
@@ -4987,9 +4989,10 @@ function renderImportModal() {
       </div>` : busy ? `<div class="import-progress-body"><div class="import-spinner">${icon('refresh', 'spin')}</div><p>正在加入游戏库…</p><div class="import-progress is-indeterminate"><i></i></div></div>` : `
         ${summary ? `<div class="import-success">${icon('check')}已导入 ${summary.created || 0} 个；${summary.pending || 0} 个会进入待修复。${summary.enriching ? ' AI 补全已在后台开始。' : ''}</div>` : ''}
         <p class="import-lead">扫描结果不会自动入库。勾选后确认导入，未勾选的内容会被丢弃。</p>
+        ${job?.status === 'done' && job?.mode === 'clear' ? (checkedGames ? `<div class="import-check ${missingFolders ? 'is-warning' : ''}">${icon(missingFolders ? 'alert' : 'check')}已检查 ${checkedGames} 个已入库游戏${missingFolders ? `，${missingFolders} 个文件夹已失效` : '，文件夹均存在'}${missingEntries ? `，${missingEntries} 个启动入口失效` : ''}。</div>` : `<div class="import-check">${icon('check')}没有已入库游戏需要检查。</div>`) : ''}
         ${job?.status === 'error' ? `<div class="acq3-fast-error">${esc(job.error || '')}</div>` : ''}
         <div class="import-table-head"><span>游戏名</span><span>目录</span><span>状态</span></div>
-        <div class="import-rows">${rows || '<div class="acq3-empty-inline">没有发现可导入的目录。</div>'}</div>
+        <div class="import-rows">${rows || `<div class="acq3-empty-inline">${checkedGames ? '没有发现新的可导入目录。' : '没有发现可导入的目录。'}</div>`}</div>
         <div class="import-modal-foot">
           <div class="import-foot-actions">
             <button class="btn btn-ghost btn-sm" type="button" data-action="import-select-all">${allSelected ? '取消全选' : '全选可导入'}</button>
@@ -5033,11 +5036,6 @@ function startImportPolling() {
 }
 
 async function startImportPreview({ mode, path = '', roots = null, title = '导入游戏' } = {}) {
-  if ((mode === 'clear' || mode === 'combined') && !acqRoots().length && !(Array.isArray(roots) && roots.length)) {
-    toast('还没有主目录，先添加一个游戏文件夹', 'warn', 4500);
-    openAcquisitionPage();
-    return;
-  }
   stopImportPolling();
   state.importJob = { id: '', status: 'starting', mode, current: '', total: 0, done: 0, candidates: [] };
   state.importTitle = title;
@@ -5664,11 +5662,6 @@ async function handleAction(action, el, event) {
       toggleTheme();
       break;
     case 'scan':
-      if (!acqRoots().length) {
-        toast('还没有主目录，先添加一个游戏文件夹', 'warn', 4500);
-        openAcquisitionPage();
-        break;
-      }
       await startImportPreview({ mode: 'clear', title: '刷新主库（清晰扫描）' });
       break;
     case 'open-add':
@@ -5706,10 +5699,6 @@ async function handleAction(action, el, event) {
       await startImportPreview({ mode: 'preview', path: state.acqScanPath, title: '扫描目录（严格）' });
       break;
     case 'acq-fast-scan-library':
-      if (!acqRoots().length) {
-        toast('还没有主目录，先添加一个游戏文件夹', 'warn', 4500);
-        break;
-      }
       await startImportPreview({ mode: 'clear', title: '刷新主库（清晰扫描）' });
       break;
     case 'acq-fast-select-all':

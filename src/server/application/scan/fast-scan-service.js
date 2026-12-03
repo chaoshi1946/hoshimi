@@ -150,7 +150,7 @@ function createFastScanService({
 
   function publicJob(job) {
     sortCandidates(job);
-    if (!job) return { id: '', status: 'idle', phase: 'idle', scanned: 0, created: 0, skipped: 0, current: '', logs: [], results: [] };
+    if (!job) return { id: '', status: 'idle', phase: 'idle', scanned: 0, created: 0, skipped: 0, checkedGames: 0, missingFolders: 0, missingEntries: 0, current: '', logs: [], results: [] };
     return {
       id: job.id,
       mode: job.mode || 'import',
@@ -162,6 +162,9 @@ function createFastScanService({
       current: job.current,
       total: Number(job.total) || 0,
       done: Number(job.done) || 0,
+      checkedGames: Number(job.checkedGames) || 0,
+      missingFolders: Number(job.missingFolders) || 0,
+      missingEntries: Number(job.missingEntries) || 0,
       progress: job.total ? Math.min(100, Math.round((Number(job.done) || 0) / job.total * 100)) : 0,
       startedAt: job.startedAt,
       finishedAt: job.finishedAt || null,
@@ -675,9 +678,54 @@ function createFastScanService({
     }
   }
 
+  async function verifyExistingGames(job) {
+    const games = getGames().slice();
+    job.checkedGames = games.length;
+    job.missingFolders = 0;
+    job.missingEntries = 0;
+    let changed = false;
+    job.phase = 'checking';
+    job.current = '检查已入库游戏';
+    if (!games.length) {
+      log(job, '没有已入库游戏需要检查');
+      return;
+    }
+    log(job, `检查 ${games.length} 个已入库游戏的文件夹…`, 'muted');
+    for (const game of games) {
+      if (job.cancelled) break;
+      let folderExists = false;
+      let entryExists = false;
+      if (game.folderPath) {
+        try {
+          folderExists = (await fsp.stat(game.folderPath)).isDirectory();
+        } catch {}
+      }
+      if (folderExists && game.entry) {
+        try {
+          entryExists = (await fsp.stat(path.resolve(game.folderPath, game.entry))).isFile();
+        } catch {}
+      }
+      if (!folderExists) job.missingFolders++;
+      else if (!entryExists && game.entry) job.missingEntries++;
+      if (!!game.folderMissing !== !folderExists) {
+        game.folderMissing = !folderExists;
+        game.updatedAt = Date.now();
+        changed = true;
+      }
+    }
+    if (changed) saveGames();
+    log(job, `检查完成：${games.length} 个游戏，${job.missingFolders} 个文件夹失效，${job.missingEntries} 个入口失效`, job.missingFolders ? 'warn' : 'success');
+  }
   async function run(job, roots) {
     job.status = 'running';
     job.phase = 'scanning';
+    if (job.mode === 'clear' || job.mode === 'combined') {
+      await verifyExistingGames(job);
+      if (job.mode === 'clear' && !roots.length) {
+        job.total = job.checkedGames;
+        job.done = job.checkedGames;
+      }
+    }
     if (job.mode === 'single') {
       const target = roots[0];
       if (target && fs.existsSync(target)) {
@@ -722,7 +770,7 @@ function createFastScanService({
     const scanRoots = Array.isArray(roots) && roots.length
       ? roots
       : [singlePath].filter(Boolean);
-    if (!scanRoots.length) throw new AppError('请选择一个要扫描的目录', 400, 'NO_SCAN_PATH');
+    if (!scanRoots.length && mode !== 'clear') throw new AppError('请选择一个要扫描的目录', 400, 'NO_SCAN_PATH');
     const job = {
       id: 'fs_' + Date.now().toString(36),
       status: 'running',

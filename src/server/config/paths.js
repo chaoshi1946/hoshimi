@@ -3,7 +3,7 @@
 const path = require('node:path');
 
 const APP_NAME = '星见';
-const APP_VERSION = '4.1.0';
+const APP_VERSION = '4.2.0';
 const BASE_DIR = path.resolve(__dirname, '..', '..', '..');
 const PUBLIC_DIR = path.join(BASE_DIR, 'public');
 const DATA_DIR = path.resolve(process.env.HOSHIMI_DATA_DIR || path.join(BASE_DIR, 'data'));
