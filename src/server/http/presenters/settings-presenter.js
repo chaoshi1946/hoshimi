@@ -22,6 +22,7 @@ function presentSettings(
     root: settings.root,
     rootExists,
     monitorRoots: monitoredRoots,
+    rootsOnboarded: !!settings.rootsOnboarded,
     downloadDir: settings.downloadDir,
     downloadAutoExtract: settings.downloadAutoExtract !== false,
     downloadAutoAdd: settings.downloadAutoAdd !== false,

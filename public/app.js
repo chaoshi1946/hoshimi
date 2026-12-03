@@ -84,6 +84,47 @@ const COVER_DEFAULT_SOURCES = [
   'indienova.com',
 ];
 
+const TASK_COLLAPSE_KEY = 'hoshimi:task-collapse:v1';
+const TASK_ROUTES_KEY = 'hoshimi:task-routes:v1';
+const TASK_LOGS_KEY = 'hoshimi:task-logs:v1';
+
+function readStringSet(key) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(key) || '[]');
+    return new Set(Array.isArray(raw) ? raw.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeStringSet(key, set) {
+  try {
+    localStorage.setItem(key, JSON.stringify([...(set instanceof Set ? set : [])].map(String)));
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+function readTaskCollapseState() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(TASK_COLLAPSE_KEY) || '{}');
+    return new Map(Object.entries(raw || {}).map(([id, value]) => [String(id), !!value]));
+  } catch {
+    return new Map();
+  }
+}
+
+function writeTaskCollapseState() {
+  try {
+    const map = state.taskCollapsed instanceof Map ? state.taskCollapsed : new Map();
+    const data = {};
+    for (const [id, value] of map) data[String(id)] = !!value;
+    localStorage.setItem(TASK_COLLAPSE_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore storage failures; the in-memory state still works for this session.
+  }
+}
+
 const state = {
   games: [],
   settings: {},
@@ -91,17 +132,43 @@ const state = {
   collections: [],
   collectionId: null,
   downloads: [],
-  openDownloadRoutes: new Set(),
-  openTaskLogs: new Set(),
+  openDownloadRoutes: readStringSet(TASK_ROUTES_KEY),
+  openTaskLogs: readStringSet(TASK_LOGS_KEY),
   downloadRouteScrolls: new Map(),
   downloadAvailable: null,
   acqPollTimer: null,
+  acqMode: 'library',
+  acqTaskPage: 1,
+  taskCollapsed: readTaskCollapseState(),
+  acqPassword: '',
+  acqScanPath: '',
+  fastScan: null,
+  fastScanTimer: null,
+  fastScanSelection: new Set(),
+  fastScanJobId: '',
+  fastScanShowLow: false,
+  importJob: null,
+  importTimer: null,
+  importSelection: new Set(),
+  importJobId: '',
+  importTitle: '',
+  importShowLow: false,
+  importBusy: false,
+  importSummary: null,
+  aiJobWindow: null,
+  aiJobTimer: null,
+  aiJobHideTimer: null,
+  seenAiJobs: new Set(),
+  downloadStatuses: new Map(),
   acqLinkRows: [{ url: '', mirrors: [] }],
   activeScan: null,
   tab: 'all',
   query: '',
   sort: 'recent',
+  sorts: { all: 'recent', recent: 'recent', favorites: 'recent', missing: 'recent' },
   view: 'grid',
+  listPage: 1,
+  listPageKey: '',
   sidebarCollapsed: false,
   featuredId: null,
   drawerId: null,
@@ -120,10 +187,42 @@ const state = {
   dismissedScanId: null,
   heroTimer: null,
   detailTimer: null,
-  busy: { save: false, enrich: false, batchEnrich: false, cover: false, coverSearch: false, coverUpload: false, launch: null },
+  busy: { save: false, enrich: false, batchEnrich: false, cover: false, coverSearch: false, coverUpload: false, launch: null, acqDownload: false, acqLocal: false },
   batchEnrich: null,
   booted: false
 };
+
+const SORT_PAGES = ['all', 'recent', 'favorites', 'missing'];
+
+function sortPageKey(tab = state.tab) {
+  return SORT_PAGES.includes(tab) ? tab : 'all';
+}
+
+function sortForPage(tab = state.tab) {
+  const key = sortPageKey(tab);
+  const value = state.sorts && state.sorts[key];
+  return SORTS[value] ? value : 'recent';
+}
+
+function syncSortForPage(tab = state.tab) {
+  state.sort = sortForPage(tab);
+}
+
+function savePageSorts() {
+  try {
+    localStorage.setItem('hoshimi:sorts:v1', JSON.stringify(state.sorts));
+    localStorage.setItem('hoshimi:sort', state.sort || 'recent');
+  } catch {}
+}
+
+function setSortForCurrentPage(sort) {
+  if (!SORTS[sort]) return;
+  const key = sortPageKey();
+  state.sorts = state.sorts || {};
+  state.sorts[key] = sort;
+  state.sort = sort;
+  savePageSorts();
+}
 
 const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 function esc(value) {
@@ -295,7 +394,7 @@ function initDesktopTitlebar() {
       const action = button.dataset.tbAction;
       closeMenus();
       if (action === 'settings') openSettings();
-      else if (action === 'about') toast('星见 HOSHIMI v3.1.0 · 本地 Galgame 管理器', 'info');
+      else if (action === 'about') toast('星见 HOSHIMI v4.1.0 · 本地 Galgame 管理器', 'info');
       else if (action === 'devtools') {
         if (window.hoshimiHost?.openDevTools) window.hoshimiHost.openDevTools();
         else toast('开发者工具只在桌面端可用', 'info');
@@ -436,6 +535,7 @@ function init() {
     if (params.get('view') === 'list' || params.get('view') === 'grid') state.view = params.get('view');
     if (TABS[params.get('tab')]) state.tab = params.get('tab');
     if (params.get('q')) state.query = params.get('q');
+    syncSortForPage();
   } catch {}
   bindEvents();
   initDesktopTitlebar();
@@ -486,7 +586,8 @@ async function boot() {
       else bootEl.classList.add('hide');
     }
     applyHash();
-    maybeShowApiOnboarding();
+    maybeShowRootsOnboarding();
+    if (!state.modal) maybeShowApiOnboarding();
     window.addEventListener('hashchange', applyHash);
     window.addEventListener('popstate', applyHash);
     setInterval(() => {
@@ -539,6 +640,7 @@ function applyHash() {
     openAcquisitionPage();
   } else if (hash.startsWith('collection/')) {
     state.tab = 'favorites';
+    syncSortForPage('favorites');
     state.collectionId = hash.slice(11) || null;
     state.pageGameId = null;
     renderChrome();
@@ -565,8 +667,16 @@ function showBootError(message) {
 
 function loadPreferences() {
   try {
-    const sort = localStorage.getItem('hoshimi:sort');
-    if (sort && SORTS[sort]) state.sort = sort;
+    const legacySort = localStorage.getItem('hoshimi:sort');
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem('hoshimi:sorts:v1') || '{}') || {}; } catch {}
+    const fallback = SORTS[legacySort] ? legacySort : 'recent';
+    const sorts = {};
+    for (const page of SORT_PAGES) {
+      sorts[page] = SORTS[saved[page]] ? saved[page] : fallback;
+    }
+    state.sorts = sorts;
+    syncSortForPage();
     const view = localStorage.getItem('hoshimi:view');
     if (view === 'grid' || view === 'list') state.view = view;
     state.sidebarCollapsed = localStorage.getItem('hoshimi:sidebar-collapsed-v2') === '1';
@@ -711,11 +821,15 @@ async function refreshState({ silent = false } = {}) {
 
 function renderChrome() {
   applySidebarState();
-  if (!state.settings || !state.settings.root) return;
+  if (!state.settings) return;
   const mainEl = $('.main');
-  if (mainEl) mainEl.classList.toggle('page-detail', !!state.pageGameId);
+  if (mainEl) {
+    mainEl.classList.toggle('page-detail', !!state.pageGameId);
+    mainEl.classList.toggle('page-acquisition', state.tab === 'acquisition');
+    mainEl.classList.toggle('page-favorites', state.tab === 'favorites');
+  }
   const counts = {
-    all: state.games.length,
+    all: state.games.filter(game => game.folderExists && game.entryExists).length,
     recent: state.games.filter(g => isRecentlyPlayed(g)).length,
     favorites: state.collections.length,
     missing: state.games.filter(needsRepair).length,
@@ -748,7 +862,10 @@ function renderChrome() {
 
   const runningScan = state.scanJob && state.scanJob.status === 'running';
   const scanBtn = $('#scanBtn');
+  const noRoots = acqRoots().length === 0;
   scanBtn.classList.toggle('is-running', !!runningScan);
+  scanBtn.disabled = noRoots || !!runningScan;
+  scanBtn.title = noRoots ? '还没有主目录，先添加一个' : '刷新库';
   $('#scanBtnLabel').textContent = runningScan ? '扫描中…' : '刷新库';
 
   const searchInput = $('#searchInput');
@@ -773,7 +890,8 @@ function updatePageCount(count) {
 
 function getFiltered() {
   let list = state.games.slice();
-  if (state.tab === 'recent') list = list.filter(g => isRecentlyPlayed(g));
+  if (state.tab === 'all') list = list.filter(game => game.folderExists && game.entryExists);
+  else if (state.tab === 'recent') list = list.filter(g => isRecentlyPlayed(g));
   else if (state.tab === 'favorites') {
     if (state.collectionId) {
       const folder = state.collections.find(f => f.id === state.collectionId);
@@ -800,7 +918,8 @@ function getFiltered() {
     });
   }
 
-  switch (state.sort) {
+  const activeSort = sortForPage();
+  switch (activeSort) {
     case 'name':
       list.sort((a, b) => String(a.name).localeCompare(String(b.name), 'zh-Hans-CN'));
       break;
@@ -812,7 +931,7 @@ function getFiltered() {
       break;
     case 'yearAsc':
     case 'yearDesc': {
-      const direction = state.sort === 'yearAsc' ? 1 : -1;
+      const direction = activeSort === 'yearAsc' ? 1 : -1;
       list.sort((a, b) => {
         const aYear = Number(a.releaseYear) || 0;
         const bYear = Number(b.releaseYear) || 0;
@@ -962,6 +1081,12 @@ function downloadStatusLabel(status) {
   }[status] || status;
 }
 
+function isTaskCollapsed(task) {
+  const map = state.taskCollapsed instanceof Map ? state.taskCollapsed : new Map();
+  if (map.has(String(task.id))) return !!map.get(String(task.id));
+  return task.status === 'done';
+}
+
 function renderDownloadTask(task) {
   const running = ['probing', 'downloading', 'extracting', 'processing'].includes(task.status);
   const links = Array.isArray(task.links) ? task.links : [];
@@ -1002,12 +1127,15 @@ function renderDownloadTask(task) {
   const logs = (task.logs || []).slice(-3).map(line => `<div class="task-log">${esc(line.m)}</div>`).join('');
   const speedText = (task.status === 'downloading' || running) && task.speed ? `${fmtBytes(task.speed)}/s` : '—';
   const etaText = (task.status === 'downloading' || running) && task.eta ? fmtEta(task.eta) : (task.status === 'done' ? '已完成' : '—');
+  const collapsed = isTaskCollapsed(task);
   return `
-    <div class="download-task ${task.status}">
+    <div class="download-task ${task.status} ${collapsed ? 'is-collapsed' : ''}">
       <div class="download-task-head">
         <div class="download-task-title"><span class="download-status">${downloadStatusLabel(task.status)}</span><strong title="${esc(name)}">${esc(name)}</strong></div>
         <div class="download-task-percent">${percent.toFixed(1)}<span>%</span></div>
+        <button class="task-collapse-btn ${collapsed ? '' : 'is-open'}" type="button" data-action="acq-toggle-task" data-id="${esc(task.id)}" aria-expanded="${!collapsed}" title="${collapsed ? '展开任务' : '收起任务'}">${icon('chevron-down')}</button>
       </div>
+      <div class="download-task-body">
       <div class="download-task-meta">${esc(host)}${task.node ? ` · ${esc(task.node)}${task.colo ? ' (' + esc(task.colo) + ')' : ''}` : ''}<br><span>${esc(task.targetDir)}</span></div>
       <div class="download-progress"><i style="width:${percent.toFixed(2)}%"></i></div>
       <div class="download-task-stats">
@@ -1037,15 +1165,30 @@ function renderDownloadTask(task) {
       ${links.length ? `<div class="download-links">${linkRows}</div>` : ''}
       ${task.status === 'conflict' ? `<div class="task-conflict"><strong>检测到可能重复的游戏，请选择是否覆盖：</strong>${conflicts}</div>` : ''}
       ${task.error ? `<div class="task-error">${esc(task.error)}</div>` : ''}
+      ${task.status === 'error' && links.some(link => link.filePath)
+        ? `<div class="task-password-retry">
+            <input class="input" id="taskPassword-${esc(task.id)}" type="text" placeholder="解压密码" autocomplete="off" spellcheck="false">
+            <button class="btn btn-soft btn-sm" type="button" data-action="acq-retry-extract" data-id="${esc(task.id)}">${icon('refresh')}用密码重试解压</button>
+          </div>`
+        : ''}
       ${actions.length ? `<div class="download-task-actions download-task-foot">${actions.join('')}</div>` : ''}
       ${logs ? `<details class="task-log-details" data-task-id="${task.id}" ${state.openTaskLogs.has(String(task.id)) ? 'open' : ''}><summary>最近日志</summary><div class="task-logs">${logs}</div></details>` : ''}
+      </div>
     </div>`;
 }
-function renderDownloadTasks() {
-  if (!state.downloads.length) {
+function renderDownloadTasks(tasks = state.downloads) {
+  if (!tasks.length) {
     return `<div class="entry-empty">还没有下载任务。粘贴一个 https 链接开始。</div>`;
   }
-  return state.downloads.map(renderDownloadTask).join('');
+  return tasks.map(renderDownloadTask).join('');
+}
+
+function renderAcqTaskList() {
+  if (!state.downloads.length) return renderDownloadTasks([]);
+  const pages = Math.max(1, Math.ceil(state.downloads.length / TASK_PAGE_SIZE));
+  state.acqTaskPage = Math.max(1, Math.min(pages, state.acqTaskPage || 1));
+  const pageTasks = state.downloads.slice((state.acqTaskPage - 1) * TASK_PAGE_SIZE, state.acqTaskPage * TASK_PAGE_SIZE);
+  return renderDownloadTasks(pageTasks) + renderPager(state.downloads.length, state.acqTaskPage, TASK_PAGE_SIZE, 'task-page');
 }
 
 function ensureAcqRows() {
@@ -1147,6 +1290,13 @@ async function startAcqRows() {
   const select = $('#acqTargetSelect');
   const targetDir = select && select.value !== '__custom__' ? select.value : String($('#acqTargetCustom')?.value || '').trim();
   if (!targetDir) { toast('请选择保存目录', 'warn'); return; }
+  if (state.busy.acqDownload) return;
+  const submit = document.querySelector('[data-action="acq-start-download"]');
+  state.busy.acqDownload = true;
+  if (submit) {
+    submit.disabled = true;
+    submit.innerHTML = `${icon('refresh', 'spin')}正在启动…`;
+  }
   try {
     const result = await api('/api/downloads', {
       method: 'POST',
@@ -1154,10 +1304,12 @@ async function startAcqRows() {
         links: rows.map(row => ({ url: String(row.url || '').trim(), mirrors: row.mirrors })),
         targetDir,
         autoExtract: !!$('#acqAutoExtract')?.checked,
-        autoAdd: !!$('#acqAutoAdd')?.checked
+        autoAdd: !!$('#acqAutoAdd')?.checked,
+        password: String($('#acqArchivePassword')?.value || '').trim()
       }
     });
     state.downloads = result.downloads || state.downloads;
+    syncDownloadFeedback(state.downloads, { silent: true });
     state.acqLinkRows = [{ url: '', mirrors: [] }];
     updateAcqUrlRows();
     updateAcqTaskList();
@@ -1165,9 +1317,283 @@ async function startAcqRows() {
     document.querySelector('[data-acq-url-index="0"]')?.focus();
   } catch (err) {
     toast(err.message, 'error');
+  } finally {
+    state.busy.acqDownload = false;
+    if (submit) {
+      submit.disabled = false;
+      submit.innerHTML = `${icon('download')}开始下载`;
+    }
   }
 }
+function syncDownloadFeedback(tasks, { silent = false } = {}) {
+  const previous = state.downloadStatuses instanceof Map ? state.downloadStatuses : new Map();
+  const collapsed = state.taskCollapsed instanceof Map ? state.taskCollapsed : new Map();
+  let collapseChanged = false;
+  const next = new Map();
+  for (const task of Array.isArray(tasks) ? tasks : []) {
+    const status = task.status || 'unknown';
+    next.set(task.id, status);
+    const old = previous.get(task.id);
+    if (status === 'done' && !collapsed.has(String(task.id))) { collapsed.set(String(task.id), true); collapseChanged = true; }
+    if (old === 'done' && status !== 'done') { collapsed.set(String(task.id), false); collapseChanged = true; }
+    if (old === status) continue;
+    if (silent || old === undefined) continue;
+    const title = task.title || task.filename || '下载任务';
+    if (status === 'probing') toast(`正在探测线路：${title}`, 'info');
+    else if (status === 'downloading') toast(`开始下载：${title}`, 'info');
+    else if (status === 'extracting') toast(`下载完成，正在自动解压：${title}`, 'info', 4500);
+    else if (status === 'processing') toast(`解压完成，正在加入游戏库：${title}`, 'info', 4500);
+    else if (status === 'done') {
+      const joined = (task.createdGameIds || []).length > 0;
+      const extracted = task.autoExtract !== false && !!task.gameFolder;
+      const detail = joined ? '，已自动解压并加入游戏库' : (extracted ? '，已自动解压' : '');
+      toast(`已完成：${title}${detail}${task.aiJobId ? '，AI 补全已开始' : ''}`, 'success', 5000);
+      if (task.aiJobId) openAiJobWindow(task.aiJobId, (task.createdGameIds || []).length || 1);
+    }
+    else if (status === 'conflict') toast(`需要确认重复游戏：${title}`, 'warn', 5500);
+    else if (status === 'error') toast(`失败：${title}${task.error ? ' — ' + task.error : ''}`, 'error', 7000);
+  }
+  state.downloadStatuses = next;
+  state.taskCollapsed = collapsed;
+  if (collapseChanged) writeTaskCollapseState();
+}
+
+function ensureFastScanSelection(scan) {
+  if (!scan || scan.status === 'running' || scan.id === state.fastScanJobId) return;
+  state.fastScanJobId = scan.id;
+  state.fastScanSelection = new Set(
+    (scan.candidates || []).filter(item => item.strict && !item.existing && !item.imported).map(item => item.id)
+  );
+}
+
+function renderFastScanPanel() {
+  const scan = state.fastScan;
+  if (!scan || !scan.status || scan.status === 'idle') return '';
+  ensureFastScanSelection(scan);
+  const running = scan.status === 'running';
+  const preview = scan.mode === 'preview';
+  const results = Array.isArray(scan.results) ? scan.results : [];
+  const candidates = Array.isArray(scan.candidates) ? scan.candidates : [];
+  const names = results.filter(item => item.status === 'created').slice(-8).map(item => item.name);
+  const selected = state.fastScanSelection instanceof Set ? state.fastScanSelection : new Set();
+  const lowCount = candidates.filter(candidate => candidate.confidence === 'low').length;
+  const visibleCandidates = preview && state.fastScanShowLow ? candidates : candidates.filter(candidate => candidate.confidence !== 'low');
+  const reviewRows = preview ? visibleCandidates.map(candidate => {
+    const disabled = candidate.imported || candidate.existing;
+    const checked = disabled ? false : selected.has(candidate.id);
+    const level = candidate.confidence === 'high' ? '高置信' : candidate.confidence === 'suspect' ? '疑似' : '低置信';
+    return `<label class="acq3-review-item ${candidate.confidence || 'low'} ${checked ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}">
+      <input type="checkbox" data-scan-id="${esc(candidate.id)}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
+      <span class="acq3-review-copy">
+        <b>${esc(candidate.name)}</b>
+        <small title="${esc(candidate.path)}">${esc(candidate.path)}</small>
+        <small>${candidate.signals?.length ? esc(candidate.signals.join(' · ')) : '仅凭目录判断'}${candidate.entry ? '' : ' · 无启动器'}</small>
+      </span>
+      <em>${candidate.imported ? '已导入' : candidate.existing ? '已在库' : level}</em>
+    </label>`;
+  }).join('') : '';
+  return `
+    <div class="acq3-fast ${running ? 'is-running' : ''} ${scan.status === 'error' ? 'is-error' : ''}">
+      <div class="acq3-fast-head">
+        ${running ? icon('refresh', 'spin') : icon(scan.status === 'error' ? 'alert' : 'check')}
+        <b>${running ? '正在扫描' : scan.status === 'error' ? '扫描失败' : preview ? '扫描完成，等待确认' : '扫描完成'}</b>
+        <span>${running
+          ? (scan.current ? esc(scan.current) : '准备中…')
+          : preview
+            ? `发现 ${candidates.length} 个候选，已选 ${selected.size} 个`
+            : `导入 ${Number(scan.created) || 0} 个，跳过 ${Number(scan.skipped) || 0} 个`}</span>
+        ${running ? `<button class="btn btn-ghost btn-sm" type="button" data-action="acq-fast-cancel">停止</button>` : ''}
+      </div>
+      ${scan.error ? `<p class="acq3-fast-error">${esc(scan.error)}</p>` : ''}
+      ${preview && running ? `<div class="acq3-fast-logs">${(scan.logs || []).slice(-3).map(item => `<span>${esc(item.m)}</span>`).join('')}</div>` : ''}
+      ${preview && !running ? `
+        ${candidates.length
+          ? `<div class="acq3-review-head"><span>只导入你确认的目录；低置信项目默认不勾选。</span><span>已选 ${selected.size} / ${candidates.length}</span></div>
+             <div class="acq3-review-list">${reviewRows || '<div class="acq3-empty-inline">低置信候选已隐藏。需要时点下方按钮展开。</div>'}</div>
+             <div class="acq3-review-actions">
+               <button class="btn btn-ghost btn-sm" type="button" data-action="acq-fast-select-all">全选可导入</button>
+               ${lowCount ? `<button class="btn btn-ghost btn-sm" type="button" data-action="acq-fast-toggle-low">${state.fastScanShowLow ? '隐藏低置信' : `显示低置信 ${lowCount}`}</button>` : ''}
+               <button class="btn btn-primary btn-sm" id="acqFastImportBtn" type="button" data-action="acq-fast-import" ${selected.size ? '' : 'disabled'}>导入选中 ${selected.size} 个</button>
+             </div>`
+          : `<div class="acq3-empty-inline">没有发现可信的候选，不会导入任何内容。</div>`}
+      ` : ''}
+      ${!preview && names.length ? `<div class="acq3-fast-results">${names.map(name => `<span>${esc(name)}</span>`).join('')}</div>` : ''}
+      ${!preview && running ? `<div class="acq3-fast-logs">${(scan.logs || []).slice(-3).map(item => `<span>${esc(item.m)}</span>`).join('')}</div>` : ''}
+    </div>`;
+}
+
+function renderAcqActivity() {
+  const scan = state.fastScan;
+  const active = state.downloads.filter(task => ['queued', 'probing', 'downloading', 'extracting', 'processing'].includes(task.status));
+  const scanning = scan?.status === 'running';
+  if (!scanning && !active.length) return '';
+  const parts = [];
+  if (scanning) {
+    const found = scan.mode === 'preview' ? (scan.candidates || []).length : (Number(scan.created) || 0);
+    parts.push(`<span class="acq3-activity-item">${icon('refresh', 'spin')}扫描中${scan.current ? ' · ' + esc(scan.current) : ''}<em>${scan.mode === 'preview' ? '已发现 ' : '已导入 '}${found}</em></span>`);
+  }
+  if (active.length) {
+    const byStatus = active.reduce((map, task) => {
+      map[task.status] = (map[task.status] || 0) + 1;
+      return map;
+    }, {});
+    const label = Object.entries(byStatus).map(([status, count]) => `${downloadStatusLabel(status)} ${count}`).join(' · ');
+    parts.push(`<span class="acq3-activity-item">${icon('download')}${label}<button class="acq3-activity-link" type="button" data-action="acq-mode" data-mode="download">查看</button></span>`);
+  }
+  return `<div class="acq3-activity">${parts.join('')}</div>`;
+}
+
 function renderAcquisitionPage() {
+  const roots = acqRoots();
+  const settings = state.settings || {};
+  ensureAcqRows();
+  const activeDownloads = state.downloads.filter(task => ['queued', 'probing', 'downloading', 'extracting', 'processing'].includes(task.status));
+  const visibleGames = state.games.filter(game => game.folderExists && game.entryExists).length;
+  const mode = ['library', 'local', 'download'].includes(state.acqMode) ? state.acqMode : 'library';
+  const defaultTarget = settings.downloadDir || (roots[0] || '');
+  const rootRows = roots.length
+    ? roots.map(root => `<div class="acq3-root">
+        <span class="acq3-root-icon">${icon('folder')}</span>
+        <span class="acq3-root-copy"><b title="${esc(root)}">${esc(root)}</b><small>${acqRootCount(root)} 部已收录</small></span>
+        <button class="acq3-root-remove" type="button" data-action="acq-remove-root" data-path="${esc(root)}" title="移除主文件夹">${icon('x')}</button>
+      </div>`).join('')
+    : `<div class="acq3-empty-inline">还没有主文件夹。添加后，扫描和下载都会自动归入这个目录。</div>`;
+  const targetOptions = roots.map(root => `<option value="${esc(root)}">${esc(root)}</option>`).join('') +
+    `<option value="__custom__">自定义目录…</option>`;
+  const availability = state.downloadAvailable || {};
+  const autoExtractEnabled = settings.downloadAutoExtract !== false;
+  const autoAddEnabled = autoExtractEnabled && settings.downloadAutoAdd !== false;
+  const toolNote = availability.aria2 === false
+    ? '缺少内置下载引擎，下载暂不可用。'
+    : (availability.sevenZip === false ? '缺少 7-Zip，下载后可手动解压。' : '');
+  const modeTabs = [
+    { id: 'library', icon: 'database', title: '库目录', desc: '扫描已有文件夹' },
+    { id: 'local', icon: 'folder', title: '导入本机', desc: '单个游戏或整个目录' },
+    { id: 'download', icon: 'download', title: '链接下载', desc: '粘贴 https 直链' }
+  ].map(item => `<button class="acq3-tab ${mode === item.id ? 'active' : ''}" type="button" data-action="acq-mode" data-mode="${item.id}">
+      ${icon(item.icon)}<span><b>${item.title}</b><small>${item.desc}</small></span>
+    </button>`).join('');
+
+  const localPanel = `
+    <section class="acq3-card acq3-import">
+      <div class="acq3-card-head">
+        <div><span class="acq3-step-no">01</span><h2>选择游戏文件夹</h2></div>
+        <span class="acq3-card-meta">本机已有文件</span>
+      </div>
+      <p class="acq3-card-lead">选中游戏所在的文件夹，星见会寻找启动入口，自动识别名称和封面。合集目录也可以直接添加。</p>
+      <input type="hidden" id="acqLocalPath">
+      <button class="acq3-drop" id="acqLocalPicker" type="button" data-action="acq-browse-local">
+        <span class="acq3-drop-icon">${icon('folder')}</span>
+        <span class="acq3-drop-copy">
+          <b id="acqLocalPathLabel">点击选择游戏文件夹</b>
+          <small id="acqLocalPathNote">也可以直接点「添加」，在选择窗口里选</small>
+        </span>
+        <span class="acq3-drop-cta">${icon('folder')}浏览…</span>
+      </button>
+      <div class="acq3-actions">
+        <button class="btn btn-primary" id="acqLocalAddBtn" type="button" data-action="acq-add-local">${icon('plus')}添加到游戏库</button>
+        <span class="acq3-action-note">不会移动原文件；重复游戏会先询问。</span>
+      </div>
+    </section>
+    <section class="acq3-card acq3-scan-card">
+      <div class="acq3-card-head">
+        <div><span class="acq3-step-no">02</span><h2>扫描一个目录</h2></div>
+        <span class="acq3-card-meta">批量导入 · 快速扫描</span>
+      </div>
+      <p class="acq3-card-lead">选择一个包含多个游戏的上层目录。星见会快速向下寻找启动器，但不会自动导入；扫描结束后会列出候选，由你确认后再加入。重复游戏会保留，由你之后处理。</p>
+      <div class="acq3-scan-picker">
+        <button class="btn btn-ghost" type="button" data-action="acq-browse-scan-dir">${icon('folder')}选择扫描目录</button>
+        <code id="acqScanPathLabel">${state.acqScanPath ? esc(state.acqScanPath) : '尚未选择目录'}</code>
+        <button class="btn btn-primary" type="button" data-action="acq-fast-scan-dir" ${state.fastScan?.status === 'running' ? 'disabled' : ''}>${icon('search')}扫描并预览</button>
+      </div>
+      ${renderFastScanPanel()}
+    </section>`;
+
+  const downloadPanel = `
+    <section class="acq3-download-grid">
+      <div class="acq3-card acq3-download-main">
+        <div class="acq3-card-head">
+          <div><span class="acq3-step-no">01</span><h2>粘贴下载链接</h2></div>
+          <span class="acq3-card-meta">aria2 · 断点续传</span>
+        </div>
+        <p class="acq3-card-lead">一行一个文件；需要多行时点输入框后面的 +。多个服务器可以在「镜像」里补充，下载器会自动选择较快的线路。</p>
+        <div class="acq-url-list acq3-url-list" id="acqUrlList">${renderAcqUrlRows()}</div>
+        <div class="acq3-advanced-line">
+          <label><input type="checkbox" id="acqAutoExtract" ${autoExtractEnabled ? 'checked' : ''}> 下载后自动解压</label>
+          <label><input type="checkbox" id="acqAutoAdd" ${autoAddEnabled ? 'checked' : ''}> 解压后加入游戏库</label>
+          ${toolNote ? `<span>${esc(toolNote)}</span>` : ''}
+        </div>
+        <div class="acq3-password-row">
+          <label for="acqArchivePassword">解压密码</label>
+          <input class="input" id="acqArchivePassword" type="text" value="${esc(state.acqPassword || '')}" placeholder="压缩包没有加密就留空" autocomplete="off" spellcheck="false">
+          <span>遇到加密压缩包时填写，密码只保存在本机任务里。</span>
+        </div>
+      </div>
+      <aside class="acq3-card acq3-target-card">
+        <div class="acq3-card-head">
+          <div><span class="acq3-step-no">02</span><h2>保存到</h2></div>
+        </div>
+        <p class="acq3-card-lead">默认放在主文件夹内，下载完成后可以直接按压缩包名建立目录。</p>
+        <select class="select" id="acqTargetSelect">${targetOptions}</select>
+        <button class="btn btn-ghost btn-sm acq3-browse-target" type="button" data-action="acq-browse-target">${icon('folder')}选择其他目录…</button>
+        <input class="input mono acq-custom-target" id="acqTargetCustom" value="${esc(defaultTarget)}" placeholder="自定义保存目录">
+        <div class="acq3-target-actions">
+          <button class="btn btn-primary acq3-start" type="button" data-action="acq-start-download">${icon('download')}开始下载</button>
+          <span class="acq3-action-note">至少填写一个链接</span>
+        </div>
+      </aside>
+    </section>`;
+
+  const libraryPanel = `
+    <section class="acq3-card">
+      <div class="acq3-card-head">
+        <div><span class="acq3-step-no">01</span><h2>库目录</h2></div>
+        <div class="acq3-card-actions">
+          <button class="btn btn-ghost btn-sm" type="button" data-action="acq-fast-scan-library" ${state.fastScan?.status === 'running' || !roots.length ? 'disabled' : ''} title="${roots.length ? '' : '还没有主目录'}">${icon('search')}刷新主库</button>
+          <button class="btn btn-soft btn-sm" type="button" data-action="acq-add-root">${icon('plus')}添加目录</button>
+        </div>
+      </div>
+      <p class="acq3-card-lead">清晰扫描只检查每个主文件夹的下一级目录，把每个平级目录视为一部游戏；不会自动入库，扫描结束后由你确认。</p>
+      <div class="acq3-root-list">${rootRows}</div>
+      <div class="acq3-library-stats">
+        <span><b>${roots.length}</b> 个主文件夹</span>
+        <span><b>${state.games.length}</b> 部游戏已收录</span>
+        <span><b>${activeDownloads.length}</b> 个下载进行中</span>
+      </div>
+      ${renderFastScanPanel()}
+    </section>`;
+
+  return `
+    <section class="acq3-page">
+      <header class="acq3-head">
+        <div>
+          <p class="acq3-eyebrow">ACQUIRE GAME</p>
+          <h2>把游戏放进库。</h2>
+          <p class="acq3-lead">从本机导入，或者粘贴一个下载链接。三步以内完成，不需要先理解目录结构。</p>
+        </div>
+        <div class="acq3-summary">
+          <span><b>${state.games.length}</b> 部游戏</span>
+          <i></i>
+          <span><b>${roots.length}</b> 个目录</span>
+          <i></i>
+          <span class="${activeDownloads.length ? 'is-live' : ''}"><b>${activeDownloads.length}</b> 个下载中</span>
+        </div>
+      </header>
+      ${renderAcqActivity()}
+      <div class="acq3-tabs" role="tablist">${modeTabs}</div>
+      <div class="acq3-panel">${mode === 'download' ? downloadPanel : mode === 'library' ? libraryPanel : localPanel}</div>
+      <section class="acq3-tasks">
+        <div class="acq3-tasks-head">
+          <h3>下载任务</h3>
+          <span class="acq-task-count">${state.downloads.length} 个</span>
+          <button class="icon-btn" type="button" data-action="acq-refresh-downloads" title="刷新">${icon('refresh')}</button>
+        </div>
+        <div id="acqTaskList">${renderAcqTaskList()}</div>
+      </section>
+    </section>`;
+}
+
+function renderAcquisitionPageLegacy() {
   const roots = acqRoots();
   const settings = state.settings || {};
   ensureAcqRows();
@@ -1309,7 +1735,7 @@ function updateAcqTaskList(fromPoll = false) {
       const taskId = details.dataset.taskId;
       if (list && taskId) state.downloadRouteScrolls.set(taskId, list.scrollTop);
     });
-    el.innerHTML = renderDownloadTasks();
+    el.innerHTML = renderAcqTaskList();
     el.querySelectorAll('.download-routes[open]').forEach(details => {
       const list = details.querySelector('.download-route-list');
       const taskId = details.dataset.taskId;
@@ -1328,6 +1754,9 @@ async function loadAcquisition() {
     const data = await api('/api/downloads');
     state.downloads = Array.isArray(data.downloads) ? data.downloads : [];
     state.downloadAvailable = data.available || null;
+    syncDownloadFeedback(state.downloads, { silent: state.downloadStatuses.size === 0 });
+    const recentAiTask = state.downloads.find(task => task.aiJobId && task.status === 'done' && !state.seenAiJobs.has(task.aiJobId) && Date.now() - (task.updatedAt || 0) < 5 * 60 * 1000);
+    if (recentAiTask) openAiJobWindow(recentAiTask.aiJobId, (recentAiTask.createdGameIds || []).length || 1);
     if (state.tab === 'acquisition') {
       updateAcqTaskList();
       const select = $('#acqTargetSelect');
@@ -1342,12 +1771,12 @@ async function loadAcquisition() {
 function startAcqPolling() {
   if (state.acqPollTimer) return;
   state.acqPollTimer = setInterval(async () => {
-    if (state.tab !== 'acquisition') { stopAcqPolling(); return; }
     try {
       const data = await api('/api/downloads');
       state.downloads = Array.isArray(data.downloads) ? data.downloads : [];
       state.downloadAvailable = data.available || state.downloadAvailable;
-      updateAcqTaskList(true);
+      syncDownloadFeedback(state.downloads);
+      if (state.tab === 'acquisition') updateAcqTaskList(true);
       if (!state.downloads.some(task => ['queued', 'probing', 'downloading', 'extracting', 'processing'].includes(task.status))) {
         stopAcqPolling();
       }
@@ -1360,12 +1789,141 @@ function startAcqPolling() {
 function openAcquisitionPage() {
   libraryReturnState = null;
   state.tab = 'acquisition';
+  if (!['library', 'local', 'download'].includes(state.acqMode)) state.acqMode = 'library';
+  if (state.downloads.some(task => ['queued', 'probing', 'downloading', 'extracting', 'processing'].includes(task.status))) state.acqMode = 'download';
   state.pageGameId = null;
   state.collectionId = null;
   renderChrome();
   renderView();
   document.querySelector('.main')?.scrollTo({ top: 0, behavior: 'smooth' });
   loadAcquisition();
+}
+
+async function browseAcqScanDir() {
+  try {
+    const picked = await api('/api/dialog/folder', { method: 'POST', body: { title: '选择要快速扫描的目录', initialDir: state.settings.root || '' } });
+    if (!picked.path) return;
+    state.acqScanPath = picked.path;
+    renderView();
+  } catch (error) {
+    toast(error.message, 'error');
+  }
+}
+
+function stopFastScanPolling() {
+  if (state.fastScanTimer) clearInterval(state.fastScanTimer);
+  state.fastScanTimer = null;
+}
+
+function startFastScanPolling() {
+  stopFastScanPolling();
+  state.fastScanTimer = setInterval(async () => {
+    try {
+      const data = await api('/api/fast-scan');
+      state.fastScan = data.scan || state.fastScan;
+      if (state.tab === 'acquisition') renderView();
+      if (state.fastScan?.status !== 'running') {
+        stopFastScanPolling();
+        await refreshState({ silent: true });
+        if (state.tab === 'acquisition') {
+          renderChrome();
+          renderView();
+        }
+        const scan = state.fastScan;
+        if (scan?.status === 'done') {
+          if (scan.mode === 'preview') toast(`扫描完成，发现 ${(scan.candidates || []).length} 个候选，请确认`, 'success', 5200);
+          else toast(`扫描完成，导入 ${scan.created || 0} 部`, 'success');
+        }
+        if (scan?.status === 'error') toast(scan.error || '扫描失败', 'error');
+      }
+    } catch {
+      stopFastScanPolling();
+    }
+  }, 650);
+}
+
+async function startFastScan(mode) {
+  const path = String(state.acqScanPath || '').trim();
+  if (mode !== 'library' && !path) {
+    toast('先选择一个要扫描的目录', 'warn');
+    return;
+  }
+  try {
+    const body = mode === 'library' ? { mode: 'library' } : { mode: 'preview', path };
+    const result = await api('/api/fast-scan', { method: 'POST', body });
+    state.fastScan = result.scan || null;
+    state.fastScanJobId = '';
+    state.fastScanSelection = new Set();
+    state.fastScanShowLow = false;
+    toast(mode === 'library' ? '快速扫描已开始' : '正在扫描目录，完成后会先给你确认', 'info', 4200);
+    renderView();
+    startFastScanPolling();
+  } catch (error) {
+    toast(error.message || '扫描启动失败', 'error');
+  }
+}
+
+function updateFastScanControls() {
+  const button = document.querySelector('#acqFastImportBtn');
+  const count = document.querySelector('.acq3-review-head span:last-child');
+  const selected = state.fastScanSelection instanceof Set ? state.fastScanSelection : new Set();
+  if (button) {
+    button.disabled = !selected.size;
+    button.textContent = `导入选中 ${selected.size} 个`;
+  }
+  const candidates = state.fastScan?.candidates || [];
+  if (count) count.textContent = `已选 ${selected.size} / ${candidates.length}`;
+}
+
+function toggleFastScanSelectAll() {
+  const scan = state.fastScan;
+  if (!scan) return;
+  const selectable = (scan.candidates || []).filter(item =>
+    !item.imported && !item.existing && (state.fastScanShowLow || item.confidence !== 'low')
+  );
+  const selected = state.fastScanSelection instanceof Set ? state.fastScanSelection : new Set();
+  const allSelected = selectable.length > 0 && selectable.every(item => selected.has(item.id));
+  state.fastScanSelection = new Set(allSelected ? [] : selectable.map(item => item.id));
+  renderView();
+}
+
+async function importFastScanSelection() {
+  const scan = state.fastScan;
+  const selected = state.fastScanSelection instanceof Set ? state.fastScanSelection : new Set();
+  const candidates = (scan?.candidates || []).filter(item => selected.has(item.id) && !item.imported && !item.existing);
+  if (!candidates.length) { toast('先勾选要导入的游戏', 'warn'); return; }
+  const low = candidates.filter(item => !item.strict).length;
+  const ok = await confirmDialog({
+    title: '确认导入扫描结果',
+    text: `将导入 ${candidates.length} 个目录。${low ? `其中 ${low} 个是低置信候选，可能是工具或普通程序。` : '这些候选都有明确的游戏特征。'}`,
+    details: candidates.slice(0, 8).map(item => ({ name: item.name, reasons: [item.path, item.entry ? '启动器：' + basename(item.entry) : '无启动器'] })),
+    confirmText: `导入 ${candidates.length} 个`,
+    danger: low > 0
+  });
+  if (!ok) return;
+  try {
+    const result = await api('/api/fast-scan/import', { method: 'POST', body: { ids: candidates.map(item => item.id) } });
+    state.fastScan = result.scan || state.fastScan;
+    state.fastScanSelection = new Set();
+    await refreshState({ silent: true });
+    renderChrome();
+    renderView();
+    toast(`已确认导入 ${result.created?.length || candidates.length} 部游戏`, 'success');
+  } catch (error) {
+    toast(error.message || '导入失败', 'error');
+  }
+}
+
+async function cancelFastScan() {
+  try {
+    const result = await api('/api/fast-scan/cancel', { method: 'POST', body: {} });
+    state.fastScan = result.scan || state.fastScan;
+    stopFastScanPolling();
+    renderView();
+    toast('已停止扫描', 'info');
+  } catch (error) {
+    toast(error.message, 'error');
+  }
 }
 
 async function addLocalGamePath(folderPath, { silent = false } = {}) {
@@ -1409,7 +1967,8 @@ async function addAcqRoot() {
     state.settings = result.settings || state.settings;
     renderChrome();
     renderView();
-    toast('已添加主文件夹', 'success');
+    toast('已添加主文件夹，开始扫描', 'success');
+    await startImportPreview({ mode: 'combined', roots: [picked.path], title: '添加主库并扫描' });
   } catch (err) {
     toast(err.message, 'error');
   }
@@ -1417,9 +1976,12 @@ async function addAcqRoot() {
 
 async function removeAcqRoot(root) {
   const folderName = String(root || '').split(/[\\/]/).filter(Boolean).pop() || root;
+  const isLast = acqRoots().length <= 1;
   const ok = await confirmDialog({
     title: '从主文件夹移除文件夹「' + folderName + '」？',
-    text: '只会停止扫描这个目录，不会删除游戏文件，也不会从库里移除已经收录的内容。',
+    text: isLast
+      ? '只会停止扫描这个目录，不会删除游戏文件，也不会从库里移除已经收录的内容。这是最后一个主目录，删除后刷新库将暂停使用。'
+      : '只会停止扫描这个目录，不会删除游戏文件，也不会从库里移除已经收录的内容。',
     confirmText: '从主文件夹移除',
     danger: true
   });
@@ -1429,7 +1991,7 @@ async function removeAcqRoot(root) {
     state.settings = result.settings || state.settings;
     renderChrome();
     renderView();
-    toast('已从主文件夹移除文件夹', 'success');
+    toast(acqRoots().length ? '已从主文件夹移除文件夹' : '已移除最后一个主目录，刷新库已暂停；添加目录后恢复', acqRoots().length ? 'success' : 'warn', 5000);
   } catch (err) {
     toast(err.message, 'error');
   }
@@ -1477,11 +2039,9 @@ async function addAcqLocal() {
       return;
     }
   }
-  const ok = await addLocalGamePath(folderPath);
-  if (ok) {
-    input.value = '';
-    syncAcqLocalAction();
-  }
+  await startImportPreview({ mode: 'single', path: folderPath, title: '导入单个游戏' });
+  input.value = '';
+  syncAcqLocalAction();
 }
 
 async function browseAcqTarget() {
@@ -1524,11 +2084,61 @@ async function downloadTaskAction(id, action, overwrite) {
       body: action === 'resolve' ? { overwrite: !!overwrite } : undefined
     });
     state.downloads = result.downloads || state.downloads;
+    syncDownloadFeedback(state.downloads);
     updateAcqTaskList();
     if (action === 'resolve') toast(overwrite ? '已覆盖并加入库' : '已保留文件', 'success');
+    else if (action === 'pause') toast('已暂停下载', 'info');
+    else if (action === 'resume') toast('已继续下载', 'info');
+    else if (action === 'cancel') toast('已取消下载', 'info');
+    else if (action === 'retry') toast('已重新排队', 'info');
   } catch (err) {
     toast(err.message, 'error');
   }
+}
+
+async function retryExtractWithPassword(id) {
+  try {
+    const input = document.getElementById('taskPassword-' + id);
+    const password = String(input?.value || '').trim();
+    const result = await api('/api/downloads/' + encodeURIComponent(id) + '/retry-extract', {
+      method: 'POST',
+      body: { password }
+    });
+    state.downloads = result.downloads || state.downloads;
+    updateAcqTaskList();
+    startAcqPolling();
+    toast(password ? '已使用密码重试解压' : '已重试解压', 'info');
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+const GAME_PAGE_SIZE = 25;
+const TASK_PAGE_SIZE = 6;
+
+function renderPager(total, page, size, kind) {
+  const totalPages = Math.max(1, Math.ceil(total / size));
+  if (totalPages <= 1) return '';
+  const current = Math.max(1, Math.min(totalPages, page));
+  return `<div class="pager pager-${kind}" data-pager="${kind}">
+    <button class="pager-arrow" type="button" data-action="${kind}-prev" ${current <= 1 ? 'disabled' : ''} aria-label="上一页" title="上一页">‹</button>
+    <span class="pager-count">
+      <button class="pager-display" type="button" data-action="pager-edit" title="点击修改页码">${current}<span class="pager-sep"> / </span><span class="pager-total">${totalPages}</span></button>
+      <span class="pager-edit"><input class="pager-input" type="number" inputmode="numeric" min="1" max="${totalPages}" value="${current}" data-pager-go="${kind}" data-pager-total="${totalPages}" aria-label="输入页码，回车跳转" hidden><span class="pager-total">/ ${totalPages}</span></span>
+    </span>
+    <button class="pager-arrow" type="button" data-action="${kind}-next" ${current >= totalPages ? 'disabled' : ''} aria-label="下一页" title="下一页">›</button>  </div>`;
+}
+
+function startPagerEdit(button) {
+  const box = button?.closest('.pager-count');
+  const input = box?.querySelector('.pager-input');
+  if (!box || !input) return;
+  box.classList.add('is-editing');
+  input.hidden = false;
+  requestAnimationFrame(() => {
+    input.focus();
+    input.select();
+  });
 }
 
 function renderView() {
@@ -1546,7 +2156,7 @@ function renderView() {
     state.pageGameId = null;
   }
   if (state.tab === 'acquisition') {
-    updatePageCount(acqRoots().length);
+    updatePageCount(state.games.filter(game => game.folderExists && game.entryExists).length);
     view.innerHTML = renderAcquisitionPage();
     syncAcqLocalAction();
     syncAcqTargetUi();
@@ -1564,12 +2174,28 @@ function renderView() {
       return;
     }
     const games = getFiltered();
+    const pageKey = [state.tab, 'collection:' + state.collectionId, state.query, state.sort, state.view].join('|');
+    if (state.listPageKey !== pageKey) {
+      state.listPage = 1;
+      state.listPageKey = pageKey;
+    }
+    const pages = Math.max(1, Math.ceil(games.length / GAME_PAGE_SIZE));
+    state.listPage = Math.max(1, Math.min(pages, state.listPage));
+    const pageGames = games.slice((state.listPage - 1) * GAME_PAGE_SIZE, state.listPage * GAME_PAGE_SIZE);
     updatePageCount(games.length);
-    view.innerHTML = renderCollectionView(folder, games);
+    view.innerHTML = renderCollectionView(folder, pageGames) + renderPager(games.length, state.listPage, GAME_PAGE_SIZE, 'game-page');
     return;
   }
   const list = getFiltered();
   updatePageCount(list.length);
+  const pageKey = [state.tab, state.collectionId || '', state.query, state.sort, state.view].join('|');
+  if (state.listPageKey !== pageKey) {
+    state.listPage = 1;
+    state.listPageKey = pageKey;
+  }
+  const pages = Math.max(1, Math.ceil(list.length / GAME_PAGE_SIZE));
+  state.listPage = Math.max(1, Math.min(pages, state.listPage));
+  const pageList = list.slice((state.listPage - 1) * GAME_PAGE_SIZE, state.listPage * GAME_PAGE_SIZE);
 
   if (!state.games.length) {
     view.innerHTML = renderEmptyLibrary();
@@ -1580,7 +2206,7 @@ function renderView() {
     return;
   }
 
-  const showHero = state.tab === 'all' && !state.query.trim();
+  const showHero = state.tab === 'all' && !state.query.trim() && state.listPage === 1;
   let html = '';
   if (showHero) {
     const featured = pickFeatured(list);
@@ -1588,8 +2214,9 @@ function renderView() {
   }
   html += renderShelf(list);
   html += state.view === 'list'
-    ? '<div class="game-list">' + list.map((game, index) => renderRow(game, index)).join('') + '</div>'
-    : '<div class="game-grid">' + list.map((game, index) => renderCard(game, index)).join('') + '</div>';
+    ? '<div class="game-list">' + pageList.map((game, index) => renderRow(game, index)).join('') + '</div>'
+    : '<div class="game-grid">' + pageList.map((game, index) => renderCard(game, index)).join('') + '</div>';
+  html += renderPager(list.length, state.listPage, GAME_PAGE_SIZE, 'game-page');
   view.innerHTML = html;
   syncBatchEnrichButton();
   if (showHero) startHeroCarousel(list);
@@ -2196,8 +2823,8 @@ function gameCompanies(game) {
 
 function repairIssues(game) {
   const issues = [];
-  if (!game.folderExists) issues.push({ level: '无文件', rank: 3, details: [] });
-  if (!game.entryExists) issues.push({ level: '无入口', rank: 2, details: [] });
+  if (!game.folderExists) issues.push({ level: '无目录', rank: 3, details: [] });
+  if (!game.entryExists) issues.push({ level: '无启动', rank: 2, details: [] });
   const missing = metadataMissingFields(game);
   if (missing.length) issues.push({ level: '缺信息', rank: 1, details: missing });
   return issues;
@@ -2226,8 +2853,8 @@ function needsRepair(game) {
 function statusBadges(game, includeAi = false) {
   const out = [];
   if (game.running) out.push('<span class="badge badge-running"><i class="dot"></i>运行中</span>');
-  if (!game.folderExists) out.push('<span class="badge badge-err"><i class="dot"></i>无文件</span>');
-  else if (!game.entryExists) out.push('<span class="badge badge-warn"><i class="dot"></i>无入口</span>');
+  if (!game.folderExists) out.push('<span class="badge badge-err"><i class="dot"></i>无目录</span>');
+  else if (!game.entryExists) out.push('<span class="badge badge-warn"><i class="dot"></i>无启动</span>');
   else if (metadataIncomplete(game)) out.push('<span class="badge badge-warn"><i class="dot"></i>缺信息</span>');
   return out;
 }
@@ -2502,7 +3129,11 @@ function restoreLibraryViewState(snapshot) {
   if (TABS[snapshot.tab]) state.tab = snapshot.tab;
   state.collectionId = snapshot.collectionId || null;
   state.query = snapshot.query || '';
-  if (SORTS[snapshot.sort]) state.sort = snapshot.sort;
+  if (SORTS[snapshot.sort]) {
+    const key = sortPageKey(snapshot.tab || state.tab);
+    state.sorts[key] = snapshot.sort;
+    state.sort = snapshot.sort;
+  }
   if (snapshot.view === 'grid' || snapshot.view === 'list') state.view = snapshot.view;
 }
 
@@ -3377,7 +4008,7 @@ function openSortMenu(anchor) {
   const rect = anchor.getBoundingClientRect();
   const items = Object.entries(SORTS).map(([key, label]) =>
     `<button class="menu-item" type="button" data-action="set-sort" data-sort="${key}">
-      ${key === state.sort ? '<span style="width:14px;color:var(--accent)">✓</span>' : '<span style="width:14px"></span>'}
+      ${key === sortForPage() ? '<span style="width:14px;color:var(--accent)">✓</span>' : '<span style="width:14px"></span>'}
       <span>${label}</span>
     </button>`
   ).join('');
@@ -3609,7 +4240,7 @@ function renderSettingsModal() {
             <p>所有配置只保存在本机。</p>
           </div>
           <nav class="settings-nav" aria-label="设置分类">${nav}</nav>
-          <div class="settings-side-foot">HOSHIMI v3.1.0 · LOCAL</div>
+          <div class="settings-side-foot">HOSHIMI v4.1.0 · LOCAL</div>
         </aside>
         <section class="settings-main">
           <header class="settings-main-head">
@@ -4067,6 +4698,108 @@ async function findOnlineCover(gameId, { fromModal = false } = {}) {
 // 模态框 / 确认
 // ---------------------------------------------------------------------------
 
+function maybeShowRootsOnboarding() {
+  const params = new URLSearchParams(location.search);
+  if (params.has('noboot') || params.get('static') === '1') return;
+  if (state.settings.rootsOnboarded === true) return;
+  if (state.settings.rootsOnboarded === undefined && acqRoots().length) return;
+  if (state.modal) return;
+  state.modal = { type: 'roots-onboarding', data: { saving: false, error: '' } };
+  renderModal();
+}
+
+function renderRootsOnboardingModal() {
+  const data = state.modal.data;
+  return `
+    <div class="modal-layer${state.modalOpen ? ' open' : ''}">
+      <div class="modal-backdrop" data-action="roots-onboarding-default"></div>
+      <div class="modal narrow onboarding-modal roots-onboarding-modal" role="dialog" aria-modal="true" aria-label="选择游戏主目录">
+        <div class="modal-head">
+          <div>
+            <div class="modal-eyebrow">FIRST RUN · GAME LIBRARY</div>
+            <h2 class="modal-title">先把游戏目录放进星见</h2>
+            <div class="modal-sub">选择一个或多个主目录，星见会从里面识别游戏。也可以先用默认目录，之后随时调整。</div>
+          </div>
+          <button class="icon-btn modal-close" type="button" data-action="roots-onboarding-default" aria-label="使用默认目录" ${data.saving ? 'disabled' : ''}>${icon('x')}</button>
+        </div>
+        <div class="modal-body">
+          <div class="onboarding-hero">
+            <div class="onboarding-mark">${icon('folder')}</div>
+            <div>
+              <b>主目录是游戏库的入口</b>
+              <p>支持选择多个目录。没有选择时，会在星见自己的 data 目录下创建 Library 文件夹。</p>
+            </div>
+          </div>
+          <div class="roots-onboarding-list">
+            <span>${icon('check')} 可以随时在「获取游戏 → 库目录」中增删主目录</span>
+            <span>${icon('check')} 删除到没有主目录时，刷新库会暂停使用，但不会删除已有游戏索引</span>
+          </div>
+          ${data.error ? `<div class="onboarding-error">${esc(data.error)}</div>` : ''}
+          <div class="roots-onboarding-actions">
+            <button class="btn btn-primary" type="button" data-action="roots-onboarding-pick" ${data.saving ? 'disabled' : ''}>
+              ${icon(data.saving ? 'refresh' : 'folder', data.saving ? 'spin' : '')}选择游戏文件夹
+            </button>
+            <button class="btn btn-ghost" type="button" data-action="roots-onboarding-default" ${data.saving ? 'disabled' : ''}>
+              使用默认目录
+            </button>
+          </div>
+          <p class="roots-onboarding-note">默认目录位于星见自己的 data/Library，不占用系统目录；你之后可以把它换成自己的游戏盘。</p>
+        </div>
+      </div>
+    </div>`;
+}
+
+async function completeRootsOnboarding(message) {
+  state.modal = null;
+  renderModal();
+  await refreshState({ silent: true });
+  renderChrome();
+  renderView();
+  toast(message || '主目录已设置', 'success', 4500);
+  maybeShowApiOnboarding();
+}
+
+async function pickRootsOnboarding() {
+  const data = state.modal && state.modal.type === 'roots-onboarding' ? state.modal.data : null;
+  if (!data || data.saving) return;
+  try {
+    const picked = await api('/api/dialog/folders', {
+      method: 'POST',
+      body: { title: '选择游戏主目录（可多选）', initialDir: state.settings.root || '' },
+    });
+    if (!picked.paths || !picked.paths.length) return;
+    data.saving = true;
+    data.error = '';
+    renderModal();
+    let result = null;
+    for (const folder of picked.paths) {
+      result = await api('/api/roots', { method: 'POST', body: { path: folder } });
+    }
+    if (result?.settings) state.settings = result.settings;
+    await completeRootsOnboarding(`已添加 ${picked.paths.length} 个主目录`);
+  } catch (err) {
+    data.saving = false;
+    data.error = err.message;
+    renderModal();
+  }
+}
+
+async function useDefaultRootOnboarding() {
+  const data = state.modal && state.modal.type === 'roots-onboarding' ? state.modal.data : null;
+  if (!data || data.saving) return;
+  data.saving = true;
+  data.error = '';
+  renderModal();
+  try {
+    const result = await api('/api/roots/default', { method: 'POST' });
+    if (result.settings) state.settings = result.settings;
+    await completeRootsOnboarding('已使用默认主目录');
+  } catch (err) {
+    data.saving = false;
+    data.error = err.message;
+    renderModal();
+  }
+}
 function maybeShowApiOnboarding() {
   const params = new URLSearchParams(location.search);
   if (params.has('noboot') || params.get('static') === '1') return;
@@ -4119,6 +4852,7 @@ function renderApiOnboardingModal() {
             <label>DEEPSEEK API KEY ${data.hasDeepseek ? '· 已配置' : ''}</label>
             <input class="input mono" type="password" data-onboarding-field="key" value="${esc(data.key)}"
               placeholder="${data.hasDeepseek ? '已保存 · 留空保持不变' : 'sk-…'}" autocomplete="off" spellcheck="false" autofocus>
+            <p class="onboarding-key-link">没有 Key？<a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">去 DeepSeek 获取</a></p>
           </div>
           <details class="onboarding-advanced">
             <summary>DeepSeek 高级设置（可选）</summary>
@@ -4139,6 +4873,7 @@ function renderApiOnboardingModal() {
             <label>TAVILY API KEY · 可选</label>
             <input class="input mono" type="password" data-onboarding-field="tavilyKey" value="${esc(data.tavilyKey)}"
               placeholder="${data.hasTavily ? '已保存 · 留空保持不变' : 'tvly-…'}" autocomplete="off" spellcheck="false">
+            <p class="onboarding-key-link">还不知道怎么配置？<a href="https://app.tavily.com/home" target="_blank" rel="noopener noreferrer">打开 Tavily 获取 Key</a></p>
             <div class="settings-note">用于 AI 网络搜索封面和资料页；不填写不影响扫描、启动和 DeepSeek 补全。</div>
           </div>
           ${data.error ? `<div class="onboarding-error">${esc(data.error)}</div>` : ''}
@@ -4193,6 +4928,277 @@ function skipApiOnboarding() {
   toast('已跳过，可随时在设置里配置 AI', 'info');
 }
 
+function importStatusText(candidate) {
+  if (candidate.imported) return '已导入';
+  if (candidate.existing) return candidate.duplicateOf ? '疑似重复' : '已在库';
+  if (!candidate.hasEntry) return '无启动器';
+  if (candidate.confidence === 'low') return '不像游戏';
+  return '可导入';
+}
+
+function ensureImportSelection(job) {
+  if (!job || job.status === 'running' || job.id === state.importJobId) return;
+  state.importJobId = job.id;
+  state.importSelection = new Set(
+    (job.candidates || []).filter(item => item.selected && !item.existing && !item.imported).map(item => item.id)
+  );
+}
+
+function renderImportModal() {
+  const job = state.importJob;
+  const running = !job || ['starting', 'running'].includes(job.status);
+  const busy = state.importBusy;
+  const candidates = Array.isArray(job?.candidates) ? job.candidates : [];
+  const selection = state.importSelection instanceof Set ? state.importSelection : new Set();
+  const visible = candidates.filter(item => item.kind !== 'fuzzy' || state.importShowLow || item.confidence !== 'low');
+  const lowCount = candidates.filter(item => item.kind === 'fuzzy' && item.confidence === 'low').length;
+  const total = Number(job?.total) || 0;
+  const done = Number(job?.done) || 0;
+  const percent = total ? Math.min(100, Math.round(done / total * 100)) : 0;
+  const progressClass = total ? '' : 'is-indeterminate';
+  const rows = visible.map(candidate => {
+    const disabled = busy || candidate.imported || candidate.existing;
+    const checked = !disabled && selection.has(candidate.id);
+    const stateText = importStatusText(candidate);
+    const stateClass = candidate.imported || candidate.existing ? 'muted' : (!candidate.hasEntry || candidate.confidence === 'low') ? 'warn' : 'ok';
+    return `<label class="import-row ${checked ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}">
+      <input type="checkbox" data-import-id="${esc(candidate.id)}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
+      <span class="import-row-name"><b>${esc(candidate.name)}</b><small>${esc(candidate.signals?.join(' · ') || '仅按目录名判断')}</small></span>
+      <span class="import-row-path" title="${esc(candidate.path)}">${esc(candidate.path)}</span>
+      <span class="import-row-state ${stateClass}">${stateText}</span>
+    </label>`;
+  }).join('');
+  const selectable = visible.filter(item => !busy && !item.imported && !item.existing);
+  const allSelected = selectable.length > 0 && selectable.every(item => selection.has(item.id));
+  const summary = state.importSummary;
+  return `<div class="modal-layer">
+    <div class="modal-backdrop" data-action="${running ? 'import-cancel' : 'import-close'}"></div>
+    <div class="modal import-modal" role="dialog" aria-modal="true">
+      <div class="import-modal-head">
+        <div><span class="import-eyebrow">IMPORT REVIEW</span><h2>${esc(state.importTitle || '导入游戏')}</h2></div>
+        ${!running && !busy ? `<button class="icon-btn" type="button" data-action="import-close" title="关闭">${icon('x')}</button>` : ''}
+      </div>
+      ${running ? `<div class="import-progress-body">
+        <div class="import-spinner">${icon('refresh', 'spin')}</div>
+        <p>${job?.status === 'starting' ? '正在准备扫描…' : '正在扫描，请稍候…'}</p>
+        <div class="import-progress ${progressClass}"><i style="width:${percent}%"></i></div>
+        <div class="import-progress-meta"><span>${total ? `${done} / ${total}` : `已发现 ${candidates.length} 个候选`}</span><span>${esc(job?.current || '')}</span></div>
+        <button class="btn btn-ghost btn-sm" type="button" data-action="import-cancel">取消扫描</button>
+      </div>` : busy ? `<div class="import-progress-body"><div class="import-spinner">${icon('refresh', 'spin')}</div><p>正在加入游戏库…</p><div class="import-progress is-indeterminate"><i></i></div></div>` : `
+        ${summary ? `<div class="import-success">${icon('check')}已导入 ${summary.created || 0} 个；${summary.pending || 0} 个会进入待修复。${summary.enriching ? ' AI 补全已在后台开始。' : ''}</div>` : ''}
+        <p class="import-lead">扫描结果不会自动入库。勾选后确认导入，未勾选的内容会被丢弃。</p>
+        ${job?.status === 'error' ? `<div class="acq3-fast-error">${esc(job.error || '')}</div>` : ''}
+        <div class="import-table-head"><span>游戏名</span><span>目录</span><span>状态</span></div>
+        <div class="import-rows">${rows || '<div class="acq3-empty-inline">没有发现可导入的目录。</div>'}</div>
+        <div class="import-modal-foot">
+          <div class="import-foot-actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-action="import-select-all">${allSelected ? '取消全选' : '全选可导入'}</button>
+            ${lowCount ? `<button class="btn btn-ghost btn-sm" type="button" data-action="import-toggle-low">${state.importShowLow ? '隐藏低置信' : `显示低置信 ${lowCount}`}</button>` : ''}
+          </div>
+          <div class="import-foot-actions">
+            <span class="import-selected-count">已选 ${selection.size} 个</span>
+            <button class="btn btn-ghost" type="button" data-action="import-close">${summary ? '关闭' : '放弃'}</button>
+            <button class="btn btn-primary" id="importConfirmBtn" type="button" data-action="import-confirm" ${selection.size ? '' : 'disabled'}>导入选中 ${selection.size} 个</button>
+          </div>
+        </div>
+      `}
+    </div>
+  </div>`;
+}
+
+function stopImportPolling() {
+  if (state.importTimer) clearInterval(state.importTimer);
+  state.importTimer = null;
+}
+
+function startImportPolling() {
+  stopImportPolling();
+  state.importTimer = setInterval(async () => {
+    try {
+      const data = await api('/api/fast-scan');
+      if (!state.modal || state.modal.type !== 'import') { stopImportPolling(); return; }
+      state.importJob = data.scan || state.importJob;
+      if (state.importJob?.status !== 'running') {
+        stopImportPolling();
+        ensureImportSelection(state.importJob);
+        renderModal();
+        if (state.importJob?.status === 'error') toast(state.importJob.error || '扫描失败', 'error');
+      } else {
+        renderModal();
+      }
+    } catch {
+      stopImportPolling();
+    }
+  }, 500);
+}
+
+async function startImportPreview({ mode, path = '', roots = null, title = '导入游戏' } = {}) {
+  if ((mode === 'clear' || mode === 'combined') && !acqRoots().length && !(Array.isArray(roots) && roots.length)) {
+    toast('还没有主目录，先添加一个游戏文件夹', 'warn', 4500);
+    openAcquisitionPage();
+    return;
+  }
+  stopImportPolling();
+  state.importJob = { id: '', status: 'starting', mode, current: '', total: 0, done: 0, candidates: [] };
+  state.importTitle = title;
+  state.importSelection = new Set();
+  state.importJobId = '';
+  state.importShowLow = false;
+  state.importSummary = null;
+  state.importBusy = false;
+  state.modal = { type: 'import', data: {} };
+  renderModal();
+  try {
+    const body = { mode };
+    if (path) body.path = path;
+    if (Array.isArray(roots) && roots.length) body.roots = roots;
+    const result = await api('/api/fast-scan', { method: 'POST', body });
+    state.importJob = result.scan || state.importJob;
+    renderModal();
+    startImportPolling();
+  } catch (error) {
+    state.importJob = { ...(state.importJob || {}), status: 'error', error: error.message };
+    renderModal();
+    toast(error.message || '扫描启动失败', 'error');
+  }
+}
+
+async function cancelImportFlow() {
+  try {
+    await api('/api/fast-scan/cancel', { method: 'POST', body: {} });
+  } catch {
+    // Closing the modal is still allowed when cancellation fails.
+  }
+  stopImportPolling();
+  closeModal();
+  toast('已取消导入扫描', 'info');
+}
+
+async function importChosenCandidates() {
+  const selection = state.importSelection instanceof Set ? state.importSelection : new Set();
+  if (!selection.size || state.importBusy) return;
+  state.importBusy = true;
+  renderModal();
+  try {
+    const result = await api('/api/fast-scan/import', { method: 'POST', body: { ids: [...selection] } });
+    const created = Array.isArray(result.created) ? result.created : [];
+    const pending = (result.scan?.candidates || []).filter(item => selection.has(item.id) && !item.hasEntry).length;
+    state.importJob = result.scan || state.importJob;
+    state.importSelection = new Set();
+    state.importSummary = { created: created.length, pending, enriching: !!result.enriching };
+    await refreshState({ silent: true });
+    renderChrome();
+    renderView();
+    state.importBusy = false;
+    renderModal();
+    toast(`已导入 ${created.length} 个游戏${pending ? `，${pending} 个进入待修复` : ''}${result.enriching ? '，AI 补全已开始' : ''}`, 'success', 5200);
+    if (result.enriching && result.aiJobId) openAiJobWindow(result.aiJobId, created.length);
+    if (result.enriching) {
+      setTimeout(() => refreshState({ silent: true }).then(() => { if (state.tab === 'acquisition') renderView(); }).catch(() => {}), 6000);
+      setTimeout(() => refreshState({ silent: true }).then(() => { if (state.tab === 'acquisition') renderView(); }).catch(() => {}), 16000);
+    }
+  } catch (error) {
+    state.importBusy = false;
+    renderModal();
+    toast(error.message || '导入失败', 'error');
+  }
+}
+
+function stopAiJobPolling() {
+  if (state.aiJobTimer) clearInterval(state.aiJobTimer);
+  state.aiJobTimer = null;
+}
+
+function closeAiJobWindow() {
+  stopAiJobPolling();
+  if (state.aiJobHideTimer) clearTimeout(state.aiJobHideTimer);
+  state.aiJobHideTimer = null;
+  state.aiJobWindow = null;
+  const root = document.getElementById('aiJobRoot');
+  if (root) root.innerHTML = '';
+}
+
+function renderAiJobWindow() {
+  const job = state.aiJobWindow;
+  let root = document.getElementById('aiJobRoot');
+  if (!root) {
+    root = document.createElement('div');
+    root.id = 'aiJobRoot';
+    document.body.appendChild(root);
+  }
+  if (!job) { root.innerHTML = ''; return; }
+  const running = job.status === 'running';
+  const failed = job.status === 'error';
+  const total = Number(job.total) || 0;
+  const done = Number(job.done) || 0;
+  const percent = total ? Math.min(100, Math.round(done / total * 100)) : (running ? 6 : 100);
+  const latest = (job.logs || []).slice(-2).reverse();
+  root.innerHTML = `<div class="ai-job ${running ? 'is-running' : failed ? 'is-error' : 'is-done'}">
+    <div class="ai-job-head">
+      <span class="ai-job-icon">${icon(running ? 'sparkles' : failed ? 'alert' : 'check')}</span>
+      <div><b>${running ? 'AI 补全中' : failed ? 'AI 补全失败' : 'AI 补全完成'}</b><small>${job.names?.length ? esc(job.names.slice(0, 2).join('、')) + (job.names.length > 2 ? ' 等' : '') : ''}</small></div>
+      <button class="ai-job-close" type="button" data-action="ai-job-close" title="关闭">${icon('x')}</button>
+    </div>
+    <div class="ai-job-progress"><i style="width:${percent}%"></i></div>
+    <div class="ai-job-meta"><span>${done} / ${total || '?'}</span><span>${running ? '后台补全中…' : failed ? '需要检查设置或网络' : (job.failed ? `${job.failed} 个失败` : '全部成功')}</span></div>
+    ${job.error ? `<p class="ai-job-error">${esc(job.error)}</p>` : ''}
+    ${latest.length ? `<div class="ai-job-log">${latest.map(line => `<span class="${esc(line.type || '')}">${esc(line.m)}</span>`).join('')}</div>` : ''}
+  </div>`;
+}
+
+async function pollAiJob() {
+  const current = state.aiJobWindow;
+  if (!current || !current.id) { stopAiJobPolling(); return; }
+  try {
+    const data = await api('/api/ai-jobs/' + encodeURIComponent(current.id));
+    if (!state.aiJobWindow || state.aiJobWindow.id !== current.id) return;
+    state.aiJobWindow = { ...current, ...(data.job || {}) };
+    renderAiJobWindow();
+    if (state.aiJobWindow.status !== 'running') {
+      stopAiJobPolling();
+      await refreshState({ silent: true });
+      renderChrome();
+      if (state.tab === 'acquisition') renderView();
+      else if (!state.pageGameId) renderView();
+      if (state.aiJobWindow.status === 'done') scheduleAiJobAutoClose();
+    }
+  } catch (error) {
+    if (!state.aiJobWindow || state.aiJobWindow.id !== current.id) return;
+    state.aiJobWindow = { ...current, status: 'error', error: error.message || '无法读取 AI 补全状态' };
+    renderAiJobWindow();
+    stopAiJobPolling();
+  }
+}
+
+function scheduleAiJobAutoClose() {
+  if (state.aiJobHideTimer) clearTimeout(state.aiJobHideTimer);
+  state.aiJobHideTimer = setTimeout(() => {
+    if (!state.aiJobWindow || state.aiJobWindow.status !== 'done') return;
+    const card = document.querySelector('#aiJobRoot .ai-job');
+    if (card) card.classList.add('is-leaving');
+    setTimeout(() => {
+      if (state.aiJobWindow?.status === 'done') closeAiJobWindow();
+    }, 280);
+  }, 5000);
+}
+function openAiJobWindow(id, count) {
+  if (!id) return;
+  state.seenAiJobs.add(id);
+  closeAiJobWindow();
+  state.aiJobWindow = { id, status: 'running', total: count, done: 0, failed: 0, logs: [], names: [] };
+  renderAiJobWindow();
+  state.aiJobTimer = setInterval(pollAiJob, 900);
+}
+function toggleImportSelectAll() {
+  const job = state.importJob;
+  if (!job) return;
+  const visible = (job.candidates || []).filter(item => item.kind !== 'fuzzy' || state.importShowLow || item.confidence !== 'low');
+  const selectable = visible.filter(item => !item.imported && !item.existing);
+  const selected = state.importSelection instanceof Set ? state.importSelection : new Set();
+  const allSelected = selectable.length > 0 && selectable.every(item => selected.has(item.id));
+  state.importSelection = new Set(allSelected ? [] : selectable.map(item => item.id));
+  renderModal();
+}
 function renderModal() {
   const root = $('#modalRoot');
   if (!root) return;
@@ -4203,23 +5209,23 @@ function renderModal() {
   let html = '';
   if (state.modal.type === 'settings') html = renderSettingsModal();
   else if (state.modal.type === 'onboarding') html = renderApiOnboardingModal();
+  else if (state.modal.type === 'roots-onboarding') html = renderRootsOnboardingModal();
   else if (state.modal.type === 'add') html = renderAddModal();
   else if (state.modal.type === 'cover') html = renderCoverModal();
   else if (state.modal.type === 'collection-name') html = renderCollectionNameModal();
   else if (state.modal.type === 'collection-add') html = renderCollectionAddModal();
   else if (state.modal.type === 'confirm') html = renderConfirmModal();
+  else if (state.modal.type === 'import') html = renderImportModal();
   if (!html) return;
   const wasOpen = state.modalOpen;
   root.innerHTML = html;
   state.modalOpen = true;
   document.body.classList.add('modal-open');
   if (state.modal.type === 'add') updateAddButtonState();
-  if (!wasOpen) {
-    requestAnimationFrame(() => {
-      const layer = $('#modalRoot .modal-layer');
-      if (layer) layer.classList.add('open');
-    });
-  }
+  requestAnimationFrame(() => {
+    const layer = $('#modalRoot .modal-layer');
+    if (layer) layer.classList.add('open');
+  });
 }
 
 function renderConfirmModal() {
@@ -4263,9 +5269,19 @@ function closeModalDom() {
 }
 
 function closeModal() {
+  if (state.modal && state.modal.type === 'roots-onboarding') {
+    useDefaultRootOnboarding();
+    return;
+  }
   if (state.modal && state.modal.type === 'confirm') {
     resolveConfirm(false);
     return;
+  }
+  if (state.modal && state.modal.type === 'import') {
+    stopImportPolling();
+    if (state.importJob?.status === 'running') {
+      api('/api/fast-scan/cancel', { method: 'POST', body: {} }).catch(() => {});
+    }
   }
   state.modal = null;
   renderModal();
@@ -4360,6 +5376,7 @@ async function submitCollectionName() {
     state.modal = null;
     if (create && result.collection) {
       state.tab = 'favorites';
+      syncSortForPage('favorites');
       state.collectionId = result.collection.id;
       state.pageGameId = null;
     }
@@ -4549,6 +5566,20 @@ function bindEvents() {
   document.addEventListener('click', onDocumentClick);
   document.addEventListener('input', onDocumentInput);
   document.addEventListener('change', onDocumentChange);
+  document.addEventListener('focusin', event => {
+    if (event.target instanceof HTMLInputElement && event.target.classList.contains('pager-input')) event.target.select();
+  });
+  document.addEventListener('focusout', event => {
+    if (!(event.target instanceof HTMLInputElement) || !event.target.classList.contains('pager-input')) return;
+    const input = event.target;
+    setTimeout(() => {
+      if (!document.contains(input)) return;
+      const box = input.closest('.pager-count');
+      if (!box || box.classList.contains('is-editing') === false) return;
+      box.classList.remove('is-editing');
+      input.hidden = true;
+    }, 0);
+  });
   document.addEventListener('keydown', onDocumentKeydown);
   if (window.chrome?.webview?.addEventListener) {
     window.chrome.webview.addEventListener('message', event => {
@@ -4567,9 +5598,11 @@ function bindEvents() {
     if (details.classList.contains('download-routes')) {
       if (details.open) state.openDownloadRoutes.add(taskId);
       else state.openDownloadRoutes.delete(taskId);
+      writeStringSet(TASK_ROUTES_KEY, state.openDownloadRoutes);
     } else if (details.classList.contains('task-log-details')) {
       if (details.open) state.openTaskLogs.add(taskId);
       else state.openTaskLogs.delete(taskId);
+      writeStringSet(TASK_LOGS_KEY, state.openTaskLogs);
     }
   }, true);
 
@@ -4631,7 +5664,12 @@ async function handleAction(action, el, event) {
       toggleTheme();
       break;
     case 'scan':
-      await startScan();
+      if (!acqRoots().length) {
+        toast('还没有主目录，先添加一个游戏文件夹', 'warn', 4500);
+        openAcquisitionPage();
+        break;
+      }
+      await startImportPreview({ mode: 'clear', title: '刷新主库（清晰扫描）' });
       break;
     case 'open-add':
       closeMenu();
@@ -4661,6 +5699,89 @@ async function handleAction(action, el, event) {
     case 'acq-url-remove':
       removeAcqUrlRow(Number(el.dataset.index));
       break;
+    case 'acq-browse-scan-dir':
+      await browseAcqScanDir();
+      break;
+    case 'acq-fast-scan-dir':
+      await startImportPreview({ mode: 'preview', path: state.acqScanPath, title: '扫描目录（严格）' });
+      break;
+    case 'acq-fast-scan-library':
+      if (!acqRoots().length) {
+        toast('还没有主目录，先添加一个游戏文件夹', 'warn', 4500);
+        break;
+      }
+      await startImportPreview({ mode: 'clear', title: '刷新主库（清晰扫描）' });
+      break;
+    case 'acq-fast-select-all':
+      toggleFastScanSelectAll();
+      break;
+    case 'acq-fast-toggle-low':
+      state.fastScanShowLow = !state.fastScanShowLow;
+      renderView();
+      break;
+    case 'acq-fast-import':
+      await importFastScanSelection();
+      break;
+    case 'acq-fast-cancel':
+      await cancelFastScan();
+      break;
+    case 'acq-toggle-task':
+      {
+        const id = String(el.dataset.id || '');
+        if (!id) break;
+        const task = state.downloads.find(item => String(item.id) === id);
+        if (!task) break;
+        const map = state.taskCollapsed instanceof Map ? state.taskCollapsed : new Map();
+        map.set(id, !isTaskCollapsed(task));
+        state.taskCollapsed = map;
+        writeTaskCollapseState();
+        updateAcqTaskList();
+      }
+      break;
+    case 'game-page-first':
+      state.listPage = 1;
+      renderView();
+      document.querySelector('.main')?.scrollTo({ top: 0, behavior: 'smooth' });
+      break;
+    case 'game-page-last':
+      state.listPage = 9999;
+      renderView();
+      document.querySelector('.main')?.scrollTo({ top: 0, behavior: 'smooth' });
+      break;
+    case 'pager-edit':
+      startPagerEdit(el);
+      break;
+    case 'game-page-prev':
+      state.listPage = Math.max(1, (Number(state.listPage) || 1) - 1);
+      renderView();
+      document.querySelector('.main')?.scrollTo({ top: 0, behavior: 'smooth' });
+      break;
+    case 'game-page-next':
+      state.listPage = (Number(state.listPage) || 1) + 1;
+      renderView();
+      document.querySelector('.main')?.scrollTo({ top: 0, behavior: 'smooth' });
+      break;
+    case 'task-page-first':
+      state.acqTaskPage = 1;
+      updateAcqTaskList();
+      break;
+    case 'task-page-last':
+      state.acqTaskPage = 9999;
+      updateAcqTaskList();
+      break;
+    case 'task-page-prev':
+      state.acqTaskPage = Math.max(1, (Number(state.acqTaskPage) || 1) - 1);
+      updateAcqTaskList();
+      break;
+    case 'task-page-next':
+      state.acqTaskPage = (Number(state.acqTaskPage) || 1) + 1;
+      updateAcqTaskList();
+      break;
+    case 'acq-mode':
+      state.acqMode = ['local', 'download', 'library'].includes(el.dataset.mode) ? el.dataset.mode : 'local';
+      renderView();
+      if (state.acqMode === 'download') loadAcquisition();
+      break;
     case 'acq-start-download':
       await startAcqRows();
       break;
@@ -4678,6 +5799,9 @@ async function handleAction(action, el, event) {
       break;
     case 'acq-retry':
       await downloadTaskAction(el.dataset.id, 'retry');
+      break;
+    case 'acq-retry-extract':
+      await retryExtractWithPassword(el.dataset.id);
       break;
     case 'acq-resolve-overwrite':
       await downloadTaskAction(el.dataset.id, 'resolve', true);
@@ -4703,8 +5827,7 @@ async function handleAction(action, el, event) {
       openSortMenu(el);
       break;
     case 'set-sort':
-      state.sort = el.dataset.sort;
-      try { localStorage.setItem('hoshimi:sort', state.sort); } catch {}
+      setSortForCurrentPage(el.dataset.sort);
       closeMenu();
       renderChrome();
       renderView();
@@ -4870,6 +5993,12 @@ async function handleAction(action, el, event) {
     case 'settings-save':
       await saveSettings();
       break;
+    case 'roots-onboarding-pick':
+      await pickRootsOnboarding();
+      break;
+    case 'roots-onboarding-default':
+      await useDefaultRootOnboarding();
+      break;
     case 'onboarding-save':
       await saveApiOnboarding();
       break;
@@ -4878,6 +6007,26 @@ async function handleAction(action, el, event) {
       break;
     case 'close-modal':
       closeModal();
+      break;
+    case 'import-cancel':
+      await cancelImportFlow();
+      break;
+    case 'import-close':
+      stopImportPolling();
+      closeModal();
+      break;
+    case 'import-select-all':
+      toggleImportSelectAll();
+      break;
+    case 'import-toggle-low':
+      state.importShowLow = !state.importShowLow;
+      renderModal();
+      break;
+    case 'import-confirm':
+      await importChosenCandidates();
+      break;
+    case 'ai-job-close':
+      closeAiJobWindow();
       break;
     case 'confirm-yes':
       resolveConfirm(true);
@@ -4923,6 +6072,7 @@ async function handleAction(action, el, event) {
       break;
     case 'open-collection':
       state.tab = 'favorites';
+      syncSortForPage('favorites');
       state.collectionId = el.dataset.id || null;
       state.pageGameId = null;
       renderChrome();
@@ -5021,6 +6171,11 @@ function onDocumentInput(event) {
     return;
   }
 
+  if (target.id === 'acqArchivePassword') {
+    state.acqPassword = target.value;
+    return;
+  }
+
   if (target.dataset.onboardingField) {
     if (state.modal && state.modal.type === 'onboarding') {
       state.modal.data[target.dataset.onboardingField] = target.value;
@@ -5106,6 +6261,59 @@ function onDocumentInput(event) {
 function onDocumentChange(event) {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
+  if (target.dataset.importId) {
+    const id = String(target.dataset.importId);
+    const selected = state.importSelection instanceof Set ? state.importSelection : new Set();
+    if (target.checked) selected.add(id);
+    else selected.delete(id);
+    state.importSelection = selected;
+    const row = target.closest('.import-row');
+    if (row) row.classList.toggle('is-selected', target.checked);
+    const button = document.querySelector('#importConfirmBtn');
+    if (button) {
+      button.disabled = !selected.size;
+      button.textContent = `导入选中 ${selected.size} 个`;
+    }
+    const count = document.querySelector('.import-selected-count');
+    if (count) count.textContent = `已选 ${selected.size} 个`;
+    return;
+  }
+  if (target.id === 'acqAutoExtract') {
+    const add = document.querySelector('#acqAutoAdd');
+    if (add && !target.checked) add.checked = false;
+    return;
+  }
+  if (target.id === 'acqAutoAdd' && target.checked) {
+    const extract = document.querySelector('#acqAutoExtract');
+    if (extract) extract.checked = true;
+    return;
+  }  if (target.dataset.pagerGo) {
+    const kind = target.dataset.pagerGo;
+    const max = Math.max(1, Number(target.dataset.pagerTotal || target.max) || 1);
+    const raw = Number(target.value);
+    const page = Number.isFinite(raw) ? Math.max(1, Math.min(max, Math.round(raw))) : 1;
+    target.value = String(page);
+    if (kind === 'game-page') {
+      state.listPage = page;
+      renderView();
+      document.querySelector('.main')?.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (kind === 'task-page') {
+      state.acqTaskPage = page;
+      updateAcqTaskList();
+    }
+    return;
+  }
+  if (target.dataset.scanId) {
+    const id = target.dataset.scanId;
+    const selected = state.fastScanSelection instanceof Set ? state.fastScanSelection : new Set();
+    if (target.checked) selected.add(id);
+    else selected.delete(id);
+    state.fastScanSelection = selected;
+    const row = target.closest('.acq3-review-item');
+    if (row) row.classList.toggle('is-selected', target.checked);
+    updateFastScanControls();
+    return;
+  }
   if (target.id === 'acqTargetSelect') {
     syncAcqTargetUi();
   }
@@ -5133,6 +6341,12 @@ function onDocumentKeydown(event) {
   const typing = target instanceof HTMLElement && (
     ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable
   );
+
+  if (event.key === 'Enter' && target instanceof HTMLElement && target.classList.contains('pager-input')) {
+    event.preventDefault();
+    target.blur();
+    return;
+  }
 
   if (event.key === 'Escape' && target instanceof HTMLElement && target.id === 'searchInput' && state.query) {
     state.query = '';
@@ -5226,6 +6440,7 @@ async function goHome() {
   if (state.tab === 'acquisition') stopAcqPolling();
   libraryReturnState = null;
   state.tab = 'all';
+  syncSortForPage('all');
   state.collectionId = null;
   state.pageGameId = null;
   if (location.hash && location.hash !== '#/' && location.hash !== '#') {
@@ -5248,8 +6463,9 @@ function setTab(tab) {
     return;
   }
   if (!TABS[tab] || (state.tab === tab && !wasPage)) return;
-  if (tab !== 'acquisition') stopAcqPolling();
+  if (tab !== 'acquisition' && !state.downloads.some(task => ['queued', 'probing', 'downloading', 'extracting', 'processing'].includes(task.status))) stopAcqPolling();
   state.tab = tab;
+  syncSortForPage(tab);
   state.collectionId = null;
   state.pageGameId = null;
   if (wasPage && location.hash.startsWith('#game/')) history.replaceState({}, '', '#/');

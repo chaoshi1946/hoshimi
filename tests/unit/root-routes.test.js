@@ -86,21 +86,29 @@ test('POST roots adds a valid root and validates missing folders', async () => {
   fs.rmSync(second, { recursive: true, force: true });
 });
 
-test('DELETE roots protects the last root and folders report indexing', async () => {
+test('DELETE roots allows zero roots and folders report indexing', async () => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hoshimi-roots-'));
   const ctx = context(folder);
   const res = response();
-  await assert.rejects(
-    handleRootRoutes({
-      req: req({ path: folder }),
-      res,
-      method: 'DELETE',
-      pathname: '/api/roots',
-      query: new URLSearchParams(),
-      ...ctx.args,
-    }),
-    (error) => error.code === 'LAST_ROOT',
-  );
+  await handleRootRoutes({
+    req: req({ path: folder }),
+    res,
+    method: 'DELETE',
+    pathname: '/api/roots',
+    query: new URLSearchParams(),
+    ...ctx.args,
+  });
+  assert.deepEqual(ctx.settings.monitorRoots, []);
+  assert.equal(ctx.settings.root, '');
+  assert.equal(ctx.settings.rootsOnboarded, true);
+  await handleRootRoutes({
+    req: req({ path: folder }),
+    res,
+    method: 'POST',
+    pathname: '/api/roots',
+    query: new URLSearchParams(),
+    ...ctx.args,
+  });
   await handleRootRoutes({
     req: req(),
     res,
@@ -109,7 +117,7 @@ test('DELETE roots protects the last root and folders report indexing', async ()
     query: new URLSearchParams(),
     ...ctx.args,
   });
-  const body = res.calls.find((call) => call.body)?.body;
+  const body = res.calls.filter((call) => call.body).at(-1)?.body;
   assert.equal(body.root, folder);
   assert.equal(body.folders.length, 2);
   assert.equal(body.folders[0].indexed, true);

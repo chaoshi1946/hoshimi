@@ -99,6 +99,8 @@ const { openFolder, revealFile, runPowerShell, chooseFolder, chooseFolders, choo
 const { handleDownloadRoutes } = require('./src/server/http/routes/downloads');
 const { discoverScanEntries } = require('./src/server/application/scan/discover-entries');
 const { detectScanEntries } = require('./src/server/application/scan/detect-scan-entries');
+const { createFastScanService } = require('./src/server/application/scan/fast-scan-service');
+const { handleFastScanRoutes } = require('./src/server/http/routes/fast-scan');
 const { collectDetectedCandidates, rescoreDetectedUnits } = require('./src/server/application/scan/rescore-units');
 const { markMissingGames } = require('./src/server/application/scan/mark-missing');
 const { refreshExistingGame } = require('./src/server/application/scan/refresh-game');
@@ -245,7 +247,7 @@ function defaultRoot() {
   return DEFAULT_ROOTS[0];
 }
 
-const DEFAULT_SETTINGS = createDefaultSettings(defaultRoot());
+const DEFAULT_SETTINGS = createDefaultSettings('');
 
 let settings = loadSettings();
 let games = loadGames();
@@ -297,13 +299,19 @@ function loadSettings() {
     ...DEFAULT_COVER_SOURCES,
   ]);
   if (!merged.coverSources.length) merged.coverSources = [...DEFAULT_COVER_SOURCES];
-  if (!isDirectory(merged.root)) {
-    const fallback = defaultRoot();
-    if (fallback) merged.root = fallback;
+  const rawRoots = Array.isArray(raw.monitorRoots) ? raw.monitorRoots.map(String).filter(Boolean) : [];
+  if (typeof raw.rootsOnboarded !== 'boolean') {
+    const legacyRoots = [...rawRoots];
+    if (raw.root && isDirectory(raw.root)) legacyRoots.unshift(raw.root);
+    merged.rootsOnboarded = legacyRoots.length > 0;
+    if (legacyRoots.length) {
+      merged.monitorRoots = [...new Set(legacyRoots.map(p => path.resolve(p)))];
+    }
   }
   const roots = Array.isArray(merged.monitorRoots) ? merged.monitorRoots.map(String).filter(Boolean) : [];
-  if (merged.root) roots.unshift(merged.root);
   merged.monitorRoots = [...new Set(roots.map(p => path.resolve(p)))];
+  if (!merged.rootsOnboarded) merged.monitorRoots = [];
+  merged.root = merged.monitorRoots[0] || '';
   merged.downloadDir = String(merged.downloadDir || path.join(os.homedir(), 'Downloads', 'Hoshimi'));
   merged.downloadAutoExtract = merged.downloadAutoExtract !== false;
   merged.downloadAutoAdd = merged.downloadAutoAdd !== false;
@@ -311,10 +319,8 @@ function loadSettings() {
 }
 
 function monitoredRoots() {
-  const roots = (Array.isArray(settings.monitorRoots) ? settings.monitorRoots : [])
-    .map(String).filter(Boolean).map(p => path.resolve(p));
-  if (settings.root) roots.unshift(path.resolve(settings.root));
-  return [...new Set(roots)];
+  return [...new Set((Array.isArray(settings.monitorRoots) ? settings.monitorRoots : [])
+    .map(String).filter(Boolean).map(p => path.resolve(p)))];
 }
 
 function saveSettings() {
@@ -564,7 +570,51 @@ function removeConflictingGames(conflicts) {
   saveCollections();
 }
 
-function addDetectedUnits(units) {
+const downloadAiJobs = new Map();
+
+function publicDownloadAiJob(job) {
+  if (!job) return null;
+  return {
+    id: job.id,
+    status: job.status,
+    total: job.total,
+    done: Math.min(job.total, job.aiDone || 0),
+    failed: job.failed || 0,
+    error: job.error || '',
+    createdAt: job.createdAt,
+    finishedAt: job.finishedAt || null,
+    logs: job.logs.slice(-30),
+    names: job.names,
+  };
+}
+
+function createDownloadAiJob(games) {
+  const job = {
+    id: 'ai_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+    status: 'running',
+    total: games.length,
+    aiDone: 0,
+    failed: 0,
+    error: '',
+    createdAt: Date.now(),
+    finishedAt: null,
+    names: games.map(game => game.name),
+    logs: [],
+    cancelled: false,
+    log(message, type = '') {
+      this.logs.push({ t: Date.now(), m: String(message), type });
+      if (this.logs.length > 80) this.logs.shift();
+    },
+  };
+  downloadAiJobs.set(job.id, job);
+  while (downloadAiJobs.size > 20) downloadAiJobs.delete(downloadAiJobs.keys().next().value);
+  return job;
+}
+
+function getDownloadAiJob(id) {
+  return publicDownloadAiJob(downloadAiJobs.get(String(id || '')));
+}
+function addDetectedUnits(units, task = null) {
   const created = [];
   for (const info of units) {
     if (games.some(g => pathKey(g.folderPath) === pathKey(info.folderPath))) continue;
@@ -579,9 +629,27 @@ function addDetectedUnits(units) {
   if (created.length) {
     saveGames();
     if (settings.autoEnrich && effectiveApiKey()) {
-      enrichGames(created, null).catch(err => {
-        for (const game of created) game.aiError = friendlyError(err);
+      const aiJob = createDownloadAiJob(created);
+      if (task) task.aiJobId = aiJob.id;
+      enrichGames(created, aiJob).then(() => {
+        aiJob.failed = created.filter(game => game.aiError).length;
+        aiJob.aiDone = aiJob.aiDone || created.length;
+        aiJob.status = aiJob.failed === created.length ? 'error' : 'done';
+        aiJob.error = aiJob.failed === created.length
+          ? (created.find(game => game.aiError)?.aiError || 'AI 补全失败')
+          : '';
+        aiJob.finishedAt = Date.now();
+      }).catch(err => {
+        const message = friendlyError(err);
+        for (const game of created) {
+          if (!game.aiError) game.aiError = message;
+        }
         saveGames();
+        aiJob.status = 'error';
+        aiJob.error = message;
+        aiJob.failed = created.length;
+        aiJob.finishedAt = Date.now();
+        appendLog('[ai] 下载导入后补全失败：' + message);
       });
     }
   }
@@ -611,7 +679,7 @@ const downloadEngine = createDownloadEngine({
   closeRouteProxy,
   findGameConflicts,
 });
-const { stopDownloadRuntime, pumpDownloads, createDownloadTask, resolveDownloadConflict } = downloadEngine;
+const { stopDownloadRuntime, pumpDownloads, createDownloadTask, resolveDownloadConflict, retryExtract } = downloadEngine;
 
 function guessCover(folderPath, imageFiles, folderName) {
   const exts = new Set(IMAGE_EXT);
@@ -789,6 +857,21 @@ const scanService = createScanService({
   appendLog,
 });
 const startScan = scanService.startScan;
+
+const fastScanService = createFastScanService({
+  detectGame,
+  getGames: () => games,
+  pushGame: (game) => games.push(game),
+  saveGames,
+  catalog,
+  knownAppFor,
+  pathKey,
+  getRoots: monitoredRoots,
+  enrichGames,
+  autoEnrich: () => !!(settings.autoEnrich && effectiveApiKey()),
+  friendlyError,
+  appendLog,
+});
 
 function normalizeBase(base) {
   let value = String(base || 'https://api.deepseek.com').trim().replace(/\/+$/, '');
@@ -1044,6 +1127,16 @@ async function handleApi(req, res, pathname, query) {
     return sendJson(res, 200, result);
   }
 
+  if (await handleFastScanRoutes({
+    req,
+    res,
+    method,
+    pathname,
+    fastScanService,
+    getRoots: monitoredRoots,
+    getAiJob: getDownloadAiJob,
+  })) return;
+
   if (await handleScanRoutes({
     req,
     res,
@@ -1100,6 +1193,7 @@ async function handleApi(req, res, pathname, query) {
     taskLog,
     pumpDownloads,
     resolveDownloadConflict,
+    retryExtract,
     openFolder,
   })) return;
 

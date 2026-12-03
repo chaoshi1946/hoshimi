@@ -127,19 +127,23 @@ function cleanArchiveBase(file) {
   return name.replace(/[\\/:*?"<>|]+/g, '_').slice(0, 80) || 'game';
 }
 
-function run7zExtract(sevenZip, archive, destination) {
+function run7zExtract(sevenZip, archive, destination, password = '') {
   return new Promise((resolve, reject) => {
-    const child = spawn(sevenZip, ['x', archive, '-o' + destination, '-y'], {
+    const args = ['x', archive, '-o' + destination, '-y', '-p' + String(password || '')];
+    const child = spawn(sevenZip, args, {
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe']
     });
-    let stderr = '';
-    child.stdout.on('data', () => {});
-    child.stderr.on('data', chunk => { stderr += chunk.toString(); });
+    let output = '';
+    child.stdout.on('data', chunk => { output += chunk.toString(); });
+    child.stderr.on('data', chunk => { output += chunk.toString(); });
     child.on('error', reject);
     child.on('close', code => {
-      if (code !== 0) return reject(new Error('解压失败：' + (path.basename(archive) || '') + ' ' + (stderr || '7-Zip exit ' + code)));
-      resolve();
+      if (code === 0) return resolve();
+      if (/Wrong password|password/i.test(output)) {
+        return reject(new Error('压缩包已加密，需要解压密码。请在下载任务里填写密码后重试'));
+      }
+      return reject(new Error('解压失败：' + (path.basename(archive) || '') + ' ' + (output.trim() || '7-Zip exit ' + code)));
     });
   });
 }
@@ -158,7 +162,7 @@ async function extractArchiveBatch(task, archives) {
     for (const archive of toExtract) {
       if (!isFile(archive)) throw new Error('压缩包不存在：' + archive);
       taskLog(task, '解压：' + path.basename(archive));
-      await run7zExtract(sevenZip, archive, staging);
+      await run7zExtract(sevenZip, archive, staging, task.password);
     }
     const entries = fs.readdirSync(staging, { withFileTypes: true });
     const dirs = entries.filter(entry => entry.isDirectory());
@@ -226,6 +230,19 @@ function recycleFile(file) {
   });
 }
 
+async function retryExtract(task) {
+  if (!task || task._processing) throw new Error('任务正在处理中');
+  const archives = (task.links || []).map(link => link.filePath).filter(file => file && isFile(file) && isArchive(file));
+  if (!archives.length) throw new Error('找不到已下载的压缩包，无法重试解压');
+  task.status = 'processing';
+  task.error = '';
+  task.speed = 0;
+  task.eta = 0;
+  taskLog(task, task.password ? '使用密码重试解压' : '重试解压');
+  saveDownloads();
+  await processDownloadedTask(task);
+}
+
 async function processDownloadedTask(task) {
   if (task._processing) return;
   task._processing = true;
@@ -269,7 +286,7 @@ async function processDownloadedTask(task) {
       taskLog(task, '解压完成，未自动加入库');
       return;
     }
-    const created = addDetectedUnits(valid);
+    const created = addDetectedUnits(valid, task);
     task.createdGameIds = created.map(g => g.id);
     let recycled = 0;
     for (const archive of archives) {
@@ -673,7 +690,7 @@ async function resolveDownloadConflict(task, overwrite) {
   const units = await detectGameUnits(task.gameFolder, { withMeta: true });
   const valid = units.filter(info => (info.candidates || []).length || info.hasGameData);
   removeConflictingGames(task.conflicts || []);
-  const created = addDetectedUnits(valid);
+  const created = addDetectedUnits(valid, task);
   task.createdGameIds = created.map(g => g.id);
   let recycled = 0;
   const archives = (task.links || []).map(link => link.filePath).filter(file => file && isArchive(file));
@@ -709,6 +726,7 @@ async function resolveDownloadConflict(task, overwrite) {
     createDownloadTask,
     resolveDownloadConflict,
     processDownloadedTask,
+    retryExtract,
     setDownloads,
     killAllProcesses,
   };

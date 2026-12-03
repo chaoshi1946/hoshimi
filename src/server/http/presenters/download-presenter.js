@@ -48,6 +48,7 @@ function presentDownloads(downloads) {
       error: task.error || '',
       conflicts: Array.isArray(task.conflicts) ? task.conflicts : [],
       createdGameIds: Array.isArray(task.createdGameIds) ? task.createdGameIds : [],
+      aiJobId: task.aiJobId || '',
       logs: (task.logs || []).slice(-30),
       createdAt: task.createdAt,
       updatedAt: task.updatedAt,

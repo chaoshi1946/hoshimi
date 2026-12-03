@@ -28,6 +28,7 @@ async function handleDownloadRoutes({
   taskLog,
   pumpDownloads,
   resolveDownloadConflict,
+  retryExtract,
   openFolder,
 }) {
   if (method === 'GET' && pathname === '/api/downloads') {
@@ -93,7 +94,7 @@ async function handleDownloadRoutes({
   }
 
   const downloadActionMatch = pathname.match(
-    /^\/api\/downloads\/([^/]+)\/(cancel|pause|resume|retry|resolve|open-folder)$/,
+    /^\/api\/downloads\/([^/]+)\/(cancel|pause|resume|retry|retry-extract|resolve|open-folder)$/,
   );
   if (method === 'POST' && downloadActionMatch) {
     const task = getDownloads().find(
@@ -149,6 +150,11 @@ async function handleDownloadRoutes({
       taskLog(task, '重新排队');
       saveDownloads();
       pumpDownloads();
+    } else if (action === 'retry-extract') {
+      const body = await readBody(req);
+      task.password = String(body.password || '').slice(0, 200);
+      saveDownloads();
+      await retryExtract(task);
     } else if (action === 'resolve') {
       const body = await readBody(req);
       await resolveDownloadConflict(task, !!body.overwrite);

@@ -1,13 +1,13 @@
 param(
   [string]$Output = "",
   [switch]$NoZip,
-  [string]$Version = "3.1.0",
+  [string]$Version = "4.1",
   [string]$ZipName = ""
 )
 
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-if (-not $Output) { $Output = Join-Path $root "dist\Hoshimi-Desktop" }
+if (-not $Output) { $Output = Join-Path $root "dist\Hoshimi-4.1-Desktop" }
 $Output = [IO.Path]::GetFullPath($Output)
 
 $expectedParent = [IO.Path]::GetFullPath((Join-Path $root "dist"))
@@ -31,13 +31,16 @@ if (-not (Test-Path (Join-Path $Output "electron.exe"))) {
 }
 Rename-Item -LiteralPath (Join-Path $Output "electron.exe") -NewName "Hoshimi.exe"
 
+$fileVersion = $Version
+if ($fileVersion -match '^\d+\.\d+$') { $fileVersion += '.0.0' }
+elseif ($fileVersion -match '^\d+\.\d+\.\d+$') { $fileVersion += '.0' }
 $rcedit = Join-Path $root "node_modules\rcedit\bin\rcedit-x64.exe"
 $icon = Join-Path $root "hoshimi.ico"
 if (Test-Path $rcedit) {
   & $rcedit (Join-Path $Output "Hoshimi.exe") `
     --set-icon $icon `
-    --set-file-version "3.1.0.0" `
-    --set-product-version "3.1.0.0" `
+    --set-file-version $fileVersion `
+    --set-product-version $fileVersion `
     --set-version-string "ProductName" "Hoshimi" `
     --set-version-string "FileDescription" "Hoshimi - Galgame Library" `
     --set-version-string "CompanyName" "Hoshimi" `

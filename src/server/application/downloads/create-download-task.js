@@ -72,6 +72,7 @@ function createDownloadTask(
     targetDir,
     autoExtract: body.autoExtract !== false,
     autoAdd: body.autoAdd !== false,
+    password: String(body.password || '').slice(0, 200),
     status: 'queued',
     progress: 0,
     got: 0,

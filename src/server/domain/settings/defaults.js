@@ -73,6 +73,7 @@ function createDefaultSettings(defaultRoot) {
     tavilyApiKey: '',
     lastScanAt: null,
     monitorRoots: [],
+    rootsOnboarded: false,
     downloadDir: path.join(os.homedir(), 'Downloads', 'Hoshimi'),
     downloadAutoExtract: true,
     downloadAutoAdd: true,

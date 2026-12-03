@@ -37,6 +37,7 @@ async function handleSettingsRoutes({
       if (!settings.monitorRoots.some((item) => path.resolve(item) === path.resolve(root))) {
         settings.monitorRoots.unshift(root);
       }
+      settings.rootsOnboarded = true;
     }
     if (body.deepseek && typeof body.deepseek === 'object') {
       const deepseek = body.deepseek;

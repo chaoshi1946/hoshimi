@@ -1,10 +1,13 @@
 'use strict';
 
 const path = require('node:path');
+const fs = require('node:fs');
 const { AppError } = require('../../shared/errors');
 const { isDirectory, pathKey } = require('../../shared/path-utils');
+const { DATA_DIR } = require('../../config/paths');
 const { readBody } = require('../../infrastructure/http/body');
 const { sendJson } = require('../../infrastructure/http/response');
+
 
 async function handleRootRoutes({
   req,
@@ -24,6 +27,24 @@ async function handleRootRoutes({
     return true;
   }
 
+  if (method === 'POST' && pathname === '/api/roots/default') {
+    const root = path.join(DATA_DIR, 'library');
+    await fs.promises.mkdir(root, { recursive: true });
+    if (!Array.isArray(settings.monitorRoots)) settings.monitorRoots = [];
+    if (!settings.monitorRoots.some((item) => pathKey(item) === pathKey(root))) {
+      settings.monitorRoots.push(root);
+    }
+    settings.rootsOnboarded = true;
+    if (!settings.root || !isDirectory(settings.root)) settings.root = root;
+    saveSettings();
+    sendJson(res, 200, {
+      ok: true,
+      defaultRoot: root,
+      roots: monitoredRoots(),
+      settings: presentSettings(),
+    });
+    return true;
+  }
   if (method === 'POST' && pathname === '/api/roots') {
     const body = await readBody(req);
     const root = path.resolve(String(body.path || '').trim());
@@ -33,6 +54,7 @@ async function handleRootRoutes({
       settings.monitorRoots.push(root);
     }
     if (!settings.root || !isDirectory(settings.root)) settings.root = root;
+    settings.rootsOnboarded = true;
     saveSettings();
     sendJson(res, 200, {
       ok: true,
@@ -46,9 +68,9 @@ async function handleRootRoutes({
     const body = await readBody(req);
     const root = path.resolve(String(body.path || '').trim());
     const roots = monitoredRoots().filter((item) => pathKey(item) !== pathKey(root));
-    if (!roots.length) throw new AppError('至少保留一个主文件夹', 400, 'LAST_ROOT');
     settings.monitorRoots = roots;
-    if (pathKey(settings.root) === pathKey(root)) settings.root = roots[0];
+    settings.rootsOnboarded = true;
+    if (pathKey(settings.root) === pathKey(root) || !roots.length) settings.root = roots[0] || '';
     saveSettings();
     sendJson(res, 200, {
       ok: true,
@@ -60,6 +82,7 @@ async function handleRootRoutes({
 
   if (method === 'GET' && pathname === '/api/folders') {
     const root = query.get('root') || settings.root;
+    if (!root) { sendJson(res, 200, { root: '', folders: [] }); return true; }
     const names = await listRootFolders(root);
     const indexed = new Set(games.map((game) => pathKey(game.folderPath)));
     const folders = names.map((name) => {
