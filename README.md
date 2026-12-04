@@ -12,19 +12,34 @@
 [![Node](https://img.shields.io/badge/Node.js-20%2B-3c873a?style=flat-square)](#)
 [![License](https://img.shields.io/badge/license-MIT-f4c95d?style=flat-square)](LICENSE)
 
-[下载安装包](https://github.com/chaoshi1946/hoshimi/releases/latest) · [快速开始](#快速开始) · [文档](docs/README.md) · [复现课程](docs/rebuild-course/README.md)
+[下载](#下载) · [截图](#截图) · [功能](#功能) · [程序启动](#程序启动) · [技术栈](#技术栈)
 
 </div>
 
-![星见主界面](docs/preview.png)
-
-## 它是什么
-
-星见是一个 Windows 本地 Galgame 库管理器。
+星见（Hoshimi）是一个 Windows 本地 Galgame 库管理器。
 
 它不提供游戏，也不修改游戏文件。它只做三件事：**找到你的游戏、整理你的资料、启动你的游戏。**
 
 所有数据都保存在本机，不需要注册账号，不依赖云端服务。
+
+## 截图
+
+![星见主界面](docs/preview.png)
+
+| 游戏详情 | 浅色主题 |
+| --- | --- |
+| ![游戏详情](docs/preview-detail.png) | ![浅色主题](docs/preview-light.png) |
+
+## 下载
+
+前往 [Releases](https://github.com/chaoshi1946/hoshimi/releases/latest) 下载：
+
+```text
+Hoshimi-4.2-Setup.exe    安装版（推荐）
+Hoshimi-4.2-Green.zip    绿色版，解压即用
+```
+
+首次启动会引导你设置游戏主目录。没有主目录时，星见会在自己的 `data/library` 下创建一个默认目录。
 
 ## 功能
 
@@ -72,24 +87,7 @@
 
 刷新库还会顺便检查**所有已入库游戏**的文件夹和启动入口是否仍然存在，并在扫描结果里显示失效数量。
 
-## 界面
-
-| 游戏详情 | 浅色主题 |
-| --- | --- |
-| ![游戏详情](docs/preview-detail.png) | ![浅色主题](docs/preview-light.png) |
-
-## 快速开始
-
-### 下载
-
-前往 [Releases](https://github.com/chaoshi1946/hoshimi/releases/latest) 下载：
-
-```text
-Hoshimi-4.2-Setup.exe    安装版（推荐）
-Hoshimi-4.2-Green.zip    绿色版，解压即用
-```
-
-首次启动会引导你设置游戏主目录。没有主目录时，星见会在自己的 `data/library` 下创建一个默认目录。
+## 程序启动
 
 ### 从源码运行
 
@@ -103,7 +101,7 @@ node server.js --no-open --port=47860
 
 打开 <http://127.0.0.1:47860>。
 
-桌面模式：
+### 桌面模式
 
 ```powershell
 npm install
