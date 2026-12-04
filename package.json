@@ -3,7 +3,16 @@
   "version": "4.2.0",
   "private": true,
   "main": "electron/main.js",
-  "description": "Hoshimi / 鏄熻 鈥?local galgame library and launcher",
+  "description": "Hoshimi / 星见 — local galgame library and launcher",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chaoshi1946/hoshimi.git"
+  },
+  "homepage": "https://github.com/chaoshi1946/hoshimi",
+  "bugs": {
+    "url": "https://github.com/chaoshi1946/hoshimi/issues"
+  },
   "engines": {
     "node": ">=20"
   },
