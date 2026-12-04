@@ -6,6 +6,8 @@
 
 扫描 · 整理 · AI 补全 · 启动 · 下载解压
 
+**现代美观 UI 界面 · CF 下载线路选择 · AI 资料补全 · 本地文件管理**
+
 [![Release](https://img.shields.io/github/v/release/chaoshi1946/hoshimi?style=flat-square)](https://github.com/chaoshi1946/hoshimi/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows-5f8df8?style=flat-square)](#)
 [![Electron](https://img.shields.io/badge/Electron-44-9b8cff?style=flat-square)](#)
@@ -18,7 +20,9 @@
 
 星见（Hoshimi）是一个 Windows 本地 Galgame 库管理器。
 
-它不提供游戏，也不修改游戏文件。三大核心能力：
+它不提供游戏，也不修改游戏文件。它有一个**现代美观的 UI 界面**，支持浅色 / 深色主题、封面墙、详情页与原生桌面窗口；下载模块内置 **CF（Cloudflare）下载线路选择**，自动解析多条线路并测速，选择最快的一条。
+
+三大核心能力：
 
 - **AI 资料补全**：自动补全名称、会社、年份、简介、标签与封面
 - **本地文件管理**：扫描、审核入库、入口识别、启动与库健康检查
@@ -75,6 +79,7 @@ Hoshimi-4.2-Green.zip    绿色版，解压即用
 
 - 粘贴下载链接，创建下载任务
 - 调用 aria2 下载，支持线路选择
+- **CF（Cloudflare）下载选择机制**：解析候选 IP / 线路并测速，自动选择最快线路
 - 下载完成后调用 7-Zip 自动解压
 - 解压后识别游戏目录并加入库
 - 任务进度、失败原因、重试和右下角操作提示
