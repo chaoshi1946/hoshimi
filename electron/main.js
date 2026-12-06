@@ -5,7 +5,7 @@ const fsp = fs.promises;
 const path = require('node:path');
 const http = require('node:http');
 const { spawn, execFileSync } = require('node:child_process');
-const { app, BrowserWindow, ipcMain, shell, Menu, nativeTheme, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, Tray, Notification, nativeTheme, globalShortcut } = require('electron');
 
 const rootDir = app.isPackaged ? path.dirname(process.resourcesPath) : path.resolve(__dirname, '..');
 const appPath = app.isPackaged ? path.join(process.resourcesPath, 'app') : rootDir;
@@ -23,16 +23,18 @@ let ownsServer = false;
 let devShortcutRegistered = false;
 let lastDevToolsToggle = 0;
 let quitting = false;
+let tray = null;
+let backgrounded = false;
+let closeDecisionPending = false;
+let runningWatch = null;
+let backgroundNoticeShown = false;
 
 app.setName('星见');
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (!mainWindow) return;
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.show();
-    mainWindow.focus();
+    showMainWindow();
   });
   app.whenReady().then(start).catch(failStartup);
 }
@@ -106,6 +108,137 @@ function ping(port) {
     request.on('timeout', () => { request.destroy(); resolve(false); });
     request.on('error', () => resolve(false));
   });
+}
+
+function readRunningCount() {
+  return new Promise(resolve => {
+    if (!serverPort) {
+      resolve(null);
+      return;
+    }
+    const request = http.get({
+      hostname: '127.0.0.1',
+      port: serverPort,
+      path: '/api/state',
+      timeout: 1500
+    }, response => {
+      let body = '';
+      response.setEncoding('utf8');
+      response.on('data', chunk => { body += chunk; });
+      response.on('end', () => {
+        try {
+          const data = JSON.parse(body);
+          const count = Number(data?.stats?.running);
+          resolve(Number.isFinite(count) ? count : null);
+        } catch {
+          resolve(null);
+        }
+      });
+    });
+    request.on('timeout', () => { request.destroy(); resolve(null); });
+    request.on('error', () => resolve(null));
+  });
+}
+
+function ensureTray() {
+  if (tray) return true;
+  const iconPath = path.join(rootDir, 'hoshimi.ico');
+  if (!fs.existsSync(iconPath)) {
+    log('tray icon missing: ' + iconPath);
+    return false;
+  }
+  try {
+    tray = new Tray(iconPath);
+    tray.setToolTip('星见 · 游戏运行中');
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: '打开星见', click: showMainWindow },
+      { type: 'separator' },
+      { label: '退出星见', click: quitApp }
+    ]));
+    tray.on('click', showMainWindow);
+    tray.on('double-click', showMainWindow);
+    return true;
+  } catch (error) {
+    log('tray create failed: ' + (error && error.stack ? error.stack : error));
+    tray = null;
+    return false;
+  }
+}
+
+function destroyTray() {
+  if (!tray) return;
+  try { tray.destroy(); } catch {}
+  tray = null;
+}
+
+function startRunningWatch() {
+  if (runningWatch) return;
+  runningWatch = setInterval(async () => {
+    if (!backgrounded || quitting) return;
+    const count = await readRunningCount();
+    if (count === 0) {
+      log('没有运行中的游戏，后台退出');
+      quitApp();
+    }
+  }, 2500);
+}
+
+function stopRunningWatch() {
+  if (!runningWatch) return;
+  clearInterval(runningWatch);
+  runningWatch = null;
+}
+
+function hideToBackground() {
+  if (!ensureTray()) return false;
+  backgrounded = true;
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
+  startRunningWatch();
+  if (!backgroundNoticeShown && Notification.isSupported()) {
+    backgroundNoticeShown = true;
+    try {
+      new Notification({
+        title: '星见仍在运行',
+        body: '游戏还在运行，星见已转到后台；游戏退出后会自动结束。',
+        silent: true
+      }).show();
+    } catch {}
+  }
+  log('窗口已隐藏到后台，继续跟踪游戏进程');
+  return true;
+}
+
+function showMainWindow() {
+  backgrounded = false;
+  backgroundNoticeShown = false;
+  stopRunningWatch();
+  destroyTray();
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    if (serverPort) createWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function quitApp() {
+  if (quitting) return;
+  quitting = true;
+  stopRunningWatch();
+  destroyTray();
+  app.quit();
+}
+
+async function decideWindowClose() {
+  if (closeDecisionPending) return;
+  closeDecisionPending = true;
+  const running = await readRunningCount();
+  closeDecisionPending = false;
+  if (running > 0) {
+    if (hideToBackground()) return;
+  }
+  quitApp();
 }
 
 function serverNode() {
@@ -275,9 +408,14 @@ function createWindow() {
   mainWindow.on('maximize', sendWindowState);
   mainWindow.on('unmaximize', sendWindowState);
   mainWindow.webContents.on('did-finish-load', sendWindowState);
+  mainWindow.on('close', (event) => {
+    if (quitting) return;
+    event.preventDefault();
+    decideWindowClose();
+  });
   mainWindow.on('closed', () => {
     mainWindow = null;
-    if (!quitting) app.quit();
+    if (!quitting && !backgrounded) app.quit();
   });
   mainWindow.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return;
@@ -309,7 +447,8 @@ async function start() {
   createWindow();
   if (app.isPackaged) {
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0 && serverPort) createWindow();
+      if (mainWindow && !mainWindow.isDestroyed()) showMainWindow();
+      else if (serverPort) createWindow();
     });
   }
 }
@@ -349,12 +488,16 @@ ipcMain.on('hoshimi:edit', (_event, action) => {
 
 app.on('before-quit', () => {
   quitting = true;
+  stopRunningWatch();
+  destroyTray();
   stopServer();
 });
 app.on('window-all-closed', () => {
-  app.quit();
+  if (!quitting && !backgrounded) app.quit();
 });
 app.on('will-quit', () => {
+  stopRunningWatch();
+  destroyTray();
   stopServer();
   globalShortcut.unregisterAll();
 });

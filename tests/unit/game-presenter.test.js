@@ -20,6 +20,9 @@ function game(folder) {
     name: 'Test',
     originalTitle: 'Original',
     releaseYear: 2019,
+    textLength: 120,
+    playTimeNormal: 8,
+    playTimeSlow: 20,
     description: 'Description',
     tags: ['tag'],
     accent: ['#111111', '#222222'],
@@ -58,9 +61,12 @@ test('presentGame exposes the API shape and existence flags', () => {
   assert.equal(value.candidates[0].exists, true);
   assert.equal(value.coverWidth, 100);
   assert.equal(value.releaseYear, 2019);
+  assert.equal(value.textLength, 120);
+  assert.equal(value.playTimeNormal, 8);
+  assert.equal(value.playTimeSlow, 20);
   assert.equal(value.aiAt, 5);
   assert.deepEqual(value.aiSources, ['vndb']);
-  assert.equal(value.aiConfidence, 0.9);
+  assert.equal('aiConfidence' in value, false);
   fs.rmSync(folder, { recursive: true, force: true });
 });
 

@@ -30,8 +30,14 @@ test('normalizeGame fills legacy defaults', () => {
     entry: false,
     releaseYear: false,
     companies: false,
+    textLength: false,
+    playTimeNormal: false,
+    playTimeSlow: false,
   });
   assert.equal(game.releaseYear, null);
+  assert.equal(game.textLength, null);
+  assert.equal(game.playTimeNormal, null);
+  assert.equal(game.playTimeSlow, null);
   assert.equal(game.coverPath, null);
   assert.equal(game.accent.length, 2);
 });
@@ -42,10 +48,16 @@ test('normalizeGame preserves custom flags and limits tags', () => {
     folderPath: 'D:\\Games\\Test',
     folderName: 'Test',
     name: 'Custom',
+    textLength: '120.5',
+    playTimeNormal: 8,
+    playTimeSlow: 20,
     tags: Array.from({ length: 20 }, (_, index) => `tag${index}`),
     userEdited: { name: true, entry: true },
   });
   assert.equal(game.name, 'Custom');
+  assert.equal(game.textLength, 120.5);
+  assert.equal(game.playTimeNormal, 8);
+  assert.equal(game.playTimeSlow, 20);
   assert.equal(game.tags.length, 12);
   assert.equal(game.userEdited.name, true);
   assert.equal(game.userEdited.entry, true);

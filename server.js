@@ -79,6 +79,7 @@ const { coverHashBuffer, coverHashFile, imageDimensions } = require('./src/serve
 const { splitArgs } = require('./src/server/domain/launcher/args');
 const { resolveLaunchTarget, buildElevatedCommand, buildDirectCommand } = require('./src/server/domain/launcher/launch-spec');
 const { LaunchService } = require('./src/server/application/launch/launch-service');
+const { listGameProcesses } = require('./src/server/application/launch/game-process-monitor');
 const { readBody } = require('./src/server/infrastructure/http/body');
 const { sendJson } = require('./src/server/infrastructure/http/response');
 const { originAllowed } = require('./src/server/infrastructure/http/origin');
@@ -261,6 +262,7 @@ const launchService = new LaunchService({
   running,
   save: saveGames,
   log: appendLog,
+  processMonitor: listGameProcesses,
 });
 
 function loadSettings() {

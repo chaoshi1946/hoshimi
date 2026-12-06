@@ -40,6 +40,9 @@ test('patch applies editable fields and editor flags', () => {
     description: ' Desc ',
     originalTitle: ' Original ',
     releaseYear: '2019',
+    textLength: '120.5',
+    playTimeNormal: '8',
+    playTimeSlow: '20',
     tags: [' one ', '', 2, ' two '],
     companies: [' AliceSoft ', '', ' Eushully ', 3],
   });
@@ -47,6 +50,9 @@ test('patch applies editable fields and editor flags', () => {
   assert.equal(value.description, 'Desc');
   assert.equal(value.originalTitle, 'Original');
   assert.equal(value.releaseYear, 2019);
+  assert.equal(value.textLength, 120.5);
+  assert.equal(value.playTimeNormal, 8);
+  assert.equal(value.playTimeSlow, 20);
   assert.deepEqual(value.tags, ['one', 'two']);
   assert.deepEqual(value.companies, ['AliceSoft', 'Eushully']);
   assert.equal(value.userEdited.name, true);
@@ -68,6 +74,24 @@ test('patch validates and clears release year', () => {
   assert.throws(
     () => applyGamePatch(value, { releaseYear: '20x0' }),
     (error) => error.code === 'INVALID_RELEASE_YEAR',
+  );
+  fs.rmSync(folder, { recursive: true, force: true });
+});
+
+test('patch validates reference length and play time', () => {
+  const folder = fixture();
+  const value = game(folder);
+  applyGamePatch(value, { textLength: '30', playTimeNormal: '5', playTimeSlow: '15' });
+  assert.equal(value.textLength, 30);
+  assert.equal(value.playTimeNormal, 5);
+  assert.equal(value.playTimeSlow, 15);
+  applyGamePatch(value, { textLength: '', playTimeNormal: '', playTimeSlow: '' });
+  assert.equal(value.textLength, null);
+  assert.equal(value.playTimeNormal, null);
+  assert.equal(value.playTimeSlow, null);
+  assert.throws(
+    () => applyGamePatch(value, { textLength: '0' }),
+    (error) => error.code === 'INVALID_TEXT_LENGTH',
   );
   fs.rmSync(folder, { recursive: true, force: true });
 });

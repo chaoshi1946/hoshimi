@@ -52,6 +52,9 @@ test('applyAiResults respects user edits, low confidence, and sources', () => {
           name: 'New Name',
           description: 'Description',
           releaseYear: 2019,
+          textLength: 120.5,
+          playTimeNormal: 8,
+          playTimeSlow: 20,
           companies: ['AliceSoft', 'AliceSoft', 'Eushully'],
           tags: ['tag', 'tag', 'second'],
           confidence: 0.8,
@@ -68,6 +71,9 @@ test('applyAiResults respects user edits, low confidence, and sources', () => {
   assert.equal(target.name, 'New Name');
   assert.equal(target.description, 'Description');
   assert.equal(target.releaseYear, 2019);
+  assert.equal(target.textLength, 120.5);
+  assert.equal(target.playTimeNormal, 8);
+  assert.equal(target.playTimeSlow, 20);
   assert.deepEqual(target.companies, ['AliceSoft']);
   assert.deepEqual(target.tags, ['tag', 'second']);
   assert.equal(target.ai.at, 10);
@@ -101,12 +107,26 @@ test('applyAiResults respects user edits, low confidence, and sources', () => {
   assert.equal(low.name, 'Game');
 });
 
+test('applyAiResults can fill only reference fields', () => {
+  const target = game();
+  applyAiResults(
+    { games: [{ folder: 'Game', textLength: 30, playTimeNormal: 5, playTimeSlow: 15, confidence: 0.8, matched: true }] },
+    [target],
+  );
+  assert.equal(target.textLength, 30);
+  assert.equal(target.playTimeNormal, 5);
+  assert.equal(target.playTimeSlow, 15);
+  assert.equal(target.name, 'Game');
+});
 test('applyAiResults fillMissing only fills empty fields', () => {
   const target = game({
     name: 'Existing Name',
     description: 'Existing description',
     originalTitle: 'Existing original',
     releaseYear: 2018,
+    textLength: 50,
+    playTimeNormal: 4,
+    playTimeSlow: 12,
     tags: ['existing'],
     companies: [],
   });
@@ -119,6 +139,9 @@ test('applyAiResults fillMissing only fills empty fields', () => {
         description: 'New description',
         originalTitle: 'New original',
         releaseYear: 2024,
+        textLength: 200,
+        playTimeNormal: 10,
+        playTimeSlow: 30,
         tags: ['new'],
         companies: ['新会社'],
         confidence: 0.9,
@@ -133,6 +156,9 @@ test('applyAiResults fillMissing only fills empty fields', () => {
   assert.equal(target.description, 'Existing description');
   assert.equal(target.originalTitle, 'Existing original');
   assert.equal(target.releaseYear, 2018);
+  assert.equal(target.textLength, 50);
+  assert.equal(target.playTimeNormal, 4);
+  assert.equal(target.playTimeSlow, 12);
   assert.deepEqual(target.tags, ['existing']);
   assert.deepEqual(target.companies, ['新会社']);
 });

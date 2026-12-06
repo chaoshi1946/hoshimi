@@ -26,7 +26,7 @@ function fixture() {
   return folder;
 }
 
-function setup({ runAsAdmin = false, pid = 123 } = {}) {
+function setup({ runAsAdmin = false, pid = 123, processMonitor = null, windowGraceMs = 15000 } = {}) {
   let clock = 1000;
   let saves = 0;
   const logs = [];
@@ -43,6 +43,10 @@ function setup({ runAsAdmin = false, pid = 123 } = {}) {
     log: (line) => logs.push(line),
     now: () => clock,
     spawn,
+    processMonitor,
+    windowGraceMs,
+    setIntervalFn: () => ({ unref() {} }),
+    clearIntervalFn: () => {},
   });
   const folder = fixture();
   const game = {
@@ -99,6 +103,24 @@ test('short launches are not counted as play time', () => {
   ctx.cleanup();
 });
 
+test('window fallback counts a game process after the launcher exits', async () => {
+  let windows = [{ window: 12345 }];
+  const ctx = setup({
+    processMonitor: async () => windows,
+    windowGraceMs: 0,
+  });
+  ctx.service.launch(ctx.game);
+  ctx.advance(1000);
+  ctx.children[0].child.emit('exit', 0);
+  ctx.advance(4000);
+  await ctx.service.pollSessions();
+  assert.equal(ctx.running.has('g_test'), true);
+  windows = [];
+  await ctx.service.pollSessions();
+  assert.equal(ctx.game.playSeconds, 5);
+  assert.equal(ctx.running.has('g_test'), false);
+  ctx.cleanup();
+});
 test('elevated launch spawns PowerShell without tracking a pid', () => {
   const ctx = setup({ runAsAdmin: true });
   const result = ctx.service.launch(ctx.game);

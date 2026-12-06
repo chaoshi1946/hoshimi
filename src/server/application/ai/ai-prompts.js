@@ -1,7 +1,7 @@
 'use strict';
 
 const { AppError } = require('../../shared/errors');
-const { normalizeReleaseYear } = require('../../domain/game/model');
+const { normalizeReleaseYear, normalizePositiveNumber } = require('../../domain/game/model');
 
 function evidenceSourceLabels(evidence) {
   const labels = [];
@@ -33,12 +33,15 @@ function aiMessages(context, evidence) {
 3.1 releaseYear：作品首次正式发行的年份，四位数字，例如 2019；只填年份，不要月份。优先使用 VNDB 的 released 或官方资料；不要使用汉化版、移植版、重制版的发行年份；不能确定时填 null，不要猜。
 3.2 companies：只填最主要的 1 个会社 / 开发商；证据里有多个会社时只取主会社，不要全部列出；不能确定时填空数组 []，不要猜。
 3.3 版本与标题：如果能从标题、文件夹名、README 或证据明确确认当前是重置 / 重制 / 复刻 / HD / FHD / 完全版 / 移植 / 合集等非初始版本，要把版本标记作为 name 的一部分，例如「纯白交响曲 FHD 重置版」；不要把普通版和重置版混成同名。无法确认版本差异时不要添加版本后缀，也不要猜。发行年份仍填作品最初正式发行年份，不把版本年份混进去。
+3.4 textLength：文本量，单位「万字」，按字数统计，只填数字。仅对以文本为主的视觉小说 / Galgame 填写；动作、模拟、卡牌等不以文本为主的作品填 null。对于明确是长篇 / 短篇的 galgame，请根据作品规模、公开资料或常识给出估值，不要因为不是官方精确数字就一律填空；完全不了解的作品才填 null。
+3.5 playTimeNormal / playTimeSlow：参考游玩时长，单位「小时」，只填数字。playTimeNormal 是正常速度玩家第一次通关主线的大致时间，不要填速通 / 跳过文本的时间；playTimeSlow 是慢玩 / 细致游玩一整遍（含支线、收集等）的大致时间。playTimeSlow 应大于或等于 playTimeNormal；请给出参考估值，完全不了解的作品才填 null；不要把两个值写成字符串。
+每个 games 条目必须包含 textLength、playTimeNormal、playTimeSlow 三个字段，即使值为 null 也不要省略。
 4. description：4-6 句中文，260-380 字，不得少于 240 字；先写题材 / 设定，再写玩法 / 结构 / 看点，最后可加一句氛围；不剧透，不写“本作是一款……”这类套话，不编造证据和 readme 里没有的内容。资料不足时宁可留空，也不要用空话凑字数。
 5. tags：4-12 个具体中文标签（如 心理恐怖、推理、女装、FD），最多 12 个；不要 galgame、视觉小说、ADV 这类泛标签。标签多了要自然换行，不要挤向右侧。
 6. matchScore 是程序计算的匹配分，只能参考，不能代替你核对标题。
 7. 如果网络证据不足以确认，但你能仅凭文件夹名 / exe 名 / README 确定这是哪部作品，允许使用已有知识：confidence 0.5-0.75，matched 可以为 false，evidence 写 ["模型知识"]；description 仍要克制，不编造细节。只有在完全不确定、或上下文与证据明显对不上时才留空：name 用文件夹的干净名称，description 用空字符串，confidence 不高于 0.2，matched 为 false；宁可留空也不要猜。
 8. 只输出 JSON，格式：
-{"games":[{"folder":"文件夹名","name":"","originalTitle":"","companies":[],"releaseYear":null,"description":"","tags":[],"confidence":0.0,"matched":false,"evidence":[]}]}
+{"games":[{"folder":"文件夹名","name":"","originalTitle":"","companies":[],"releaseYear":null,"textLength":null,"playTimeNormal":null,"playTimeSlow":null,"description":"","tags":[],"confidence":0.0,"matched":false,"evidence":[]}]}
    其中 evidence 填实际采用来源的简短标签（如 "VNDB v50283"）。
 
 上下文：
@@ -73,6 +76,9 @@ function knowledgeMessages(context) {
 
 其他：
 - releaseYear：作品首次正式发行的年份，四位数字；优先官方 / VNDB 的 released；不确定填 null，不要用汉化版或移植版年份。
+- textLength：文本量，单位「万字」，按字数统计，只填数字；仅文本为主的视觉小说 / Galgame 填写，非文本主作品填 null；明确是长篇 / 短篇时给出估值，不要一律 null，完全不了解才 null。
+- playTimeNormal / playTimeSlow：playTimeNormal 是正常速度第一次通关主线的参考小时数，不要用速通 / 跳文本时间；playTimeSlow 是慢玩 / 细致游玩一整遍（含支线收集）的参考小时数，应大于或等于正常游玩。只填数字；请给出估值，完全不了解才 null，不要编造。
+- 每个 games 条目必须包含 textLength、playTimeNormal、playTimeSlow 三个字段，即使为 null 也不要省略。
 - companies：只填最主要的 1 个会社 / 开发商；不确定或没有找到时填空数组 []，不要猜。
 - 版本：只有明确是重置 / 重制 / 复刻 / HD / FHD / 完全版 / 移植 / 合集等非初始版本时，才把版本标记写进 name；看不出来就留空，不要猜。
 - description：4-6 句中文，260-380 字，不得少于 240 字；先写题材 / 设定，再写玩法 / 结构 / 看点，不剧透，不编造。资料不足时宁可留空，也不要用空话凑字数。
@@ -81,7 +87,7 @@ function knowledgeMessages(context) {
 - 如果使用了已有知识填写，evidence 填 ["模型知识"]。
 
 只输出 JSON：
-{"games":[{"folder":"文件夹名","name":"","originalTitle":"","companies":[],"releaseYear":null,"description":"","tags":[],"confidence":0.0,"matched":false,"evidence":[]}]}
+{"games":[{"folder":"文件夹名","name":"","originalTitle":"","companies":[],"releaseYear":null,"textLength":null,"playTimeNormal":null,"playTimeSlow":null,"description":"","tags":[],"confidence":0.0,"matched":false,"evidence":[]}]}
 
 上下文：
 ${JSON.stringify(context, null, 2)}`;
@@ -169,7 +175,11 @@ function applyAiResults(
     if (!item) continue;
     const name = shortenDisplayName(item.name);
     const description = cleanAiText(item.description, 600);
-    if (!name && !description) continue;
+    const textLength = normalizePositiveNumber(item.textLength, 100000);
+    const playTimeNormal = normalizePositiveNumber(item.playTimeNormal, 10000);
+    let playTimeSlow = normalizePositiveNumber(item.playTimeSlow, 10000);
+    if (playTimeNormal !== null && playTimeSlow !== null && playTimeSlow < playTimeNormal) playTimeSlow = playTimeNormal;
+    if (!name && !description && textLength === null && playTimeNormal === null && playTimeSlow === null) continue;
     const confidence = Number(item.confidence);
     const lowConfidence = item.matched === false && (!Number.isFinite(confidence) || confidence < 0.35);
     if (lowConfidence) continue;
@@ -183,6 +193,15 @@ function applyAiResults(
     const releaseYear = normalizeReleaseYear(item.releaseYear);
     if (releaseYear && (force || !game.userEdited.releaseYear) && (!fillMissing || !game.releaseYear)) {
       game.releaseYear = releaseYear;
+    }
+    if (textLength !== null && (force || !game.userEdited.textLength) && (!fillMissing || !game.textLength)) {
+      game.textLength = textLength;
+    }
+    if (playTimeNormal !== null && (force || !game.userEdited.playTimeNormal) && (!fillMissing || !game.playTimeNormal)) {
+      game.playTimeNormal = playTimeNormal;
+    }
+    if (playTimeSlow !== null && (force || !game.userEdited.playTimeSlow) && (!fillMissing || !game.playTimeSlow)) {
+      game.playTimeSlow = playTimeSlow;
     }
     if (Array.isArray(item.companies) && item.companies.length && (fillMissing || force || !game.userEdited.companies)
       && (!fillMissing || !Array.isArray(game.companies) || !game.companies.length)) {

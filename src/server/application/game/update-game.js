@@ -1,7 +1,7 @@
 'use strict';
 
 const { AppError } = require('../../shared/errors');
-const { normalizeReleaseYear } = require('../../domain/game/model');
+const { normalizeReleaseYear, normalizePositiveNumber } = require('../../domain/game/model');
 const { resolveRel, isInside, isFile } = require('../../shared/path-utils');
 
 function applyGamePatch(game, body) {
@@ -41,8 +41,42 @@ function applyGamePatch(game, body) {
     }
     game.userEdited.releaseYear = true;
   }
-  if (body.tags !== undefined && Array.isArray(body.tags)) {
-    game.tags = body.tags
+  if (body.textLength !== undefined) {
+    if (body.textLength === null || body.textLength === '') {
+      game.textLength = null;
+    } else {
+      const textLength = normalizePositiveNumber(body.textLength, 100000);
+      if (textLength === null) {
+        throw new AppError('文本量需要是大于 0 的数字（单位：万字）', 400, 'INVALID_TEXT_LENGTH');
+      }
+      game.textLength = textLength;
+    }
+    game.userEdited.textLength = true;
+  }
+  if (body.playTimeNormal !== undefined) {
+    if (body.playTimeNormal === null || body.playTimeNormal === '') {
+      game.playTimeNormal = null;
+    } else {
+      const hours = normalizePositiveNumber(body.playTimeNormal, 10000);
+      if (hours === null) throw new AppError('正常游玩时长需要是大于 0 的小时数', 400, 'INVALID_PLAY_TIME');
+      game.playTimeNormal = hours;
+    }
+    game.userEdited.playTimeNormal = true;
+  }
+  if (body.playTimeSlow !== undefined) {
+    if (body.playTimeSlow === null || body.playTimeSlow === '') {
+      game.playTimeSlow = null;
+    } else {
+      const hours = normalizePositiveNumber(body.playTimeSlow, 10000);
+      if (hours === null) throw new AppError('慢玩/细致游玩时长需要是大于 0 的小时数', 400, 'INVALID_PLAY_TIME');
+      game.playTimeSlow = hours;
+    }
+    game.userEdited.playTimeSlow = true;
+  }
+  if (game.playTimeNormal && game.playTimeSlow && game.playTimeSlow < game.playTimeNormal) {
+    throw new AppError('慢玩时长不能小于正常游玩时长', 400, 'INVALID_PLAY_TIME_RANGE');
+  }
+  if (body.tags !== undefined && Array.isArray(body.tags)) {    game.tags = body.tags
       .filter((tag) => typeof tag === 'string')
       .map((tag) => tag.trim().slice(0, 20))
       .filter(Boolean)
