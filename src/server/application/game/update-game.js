@@ -1,7 +1,7 @@
 'use strict';
 
 const { AppError } = require('../../shared/errors');
-const { normalizeReleaseYear, normalizePositiveNumber } = require('../../domain/game/model');
+const { normalizeReleaseYear, normalizePositiveNumber, normalizeAgeRating } = require('../../domain/game/model');
 const { resolveRel, isInside, isFile } = require('../../shared/path-utils');
 
 function applyGamePatch(game, body) {
@@ -41,7 +41,18 @@ function applyGamePatch(game, body) {
     }
     game.userEdited.releaseYear = true;
   }
-  if (body.textLength !== undefined) {
+  if (body.ageRating !== undefined) {
+    if (body.ageRating === null || body.ageRating === '') {
+      game.ageRating = null;
+    } else {
+      const ageRating = normalizeAgeRating(body.ageRating);
+      if (!ageRating) {
+        throw new AppError('游戏类型需要是 R18、R16、R12、R8、全年龄或其他', 400, 'INVALID_AGE_RATING');
+      }
+      game.ageRating = ageRating;
+    }
+    game.userEdited.ageRating = true;
+  }  if (body.textLength !== undefined) {
     if (body.textLength === null || body.textLength === '') {
       game.textLength = null;
     } else {

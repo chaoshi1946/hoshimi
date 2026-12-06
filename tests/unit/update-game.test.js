@@ -40,6 +40,7 @@ test('patch applies editable fields and editor flags', () => {
     description: ' Desc ',
     originalTitle: ' Original ',
     releaseYear: '2019',
+    ageRating: 'R18',
     textLength: '120.5',
     playTimeNormal: '8',
     playTimeSlow: '20',
@@ -50,6 +51,7 @@ test('patch applies editable fields and editor flags', () => {
   assert.equal(value.description, 'Desc');
   assert.equal(value.originalTitle, 'Original');
   assert.equal(value.releaseYear, 2019);
+  assert.equal(value.ageRating, 'R18');
   assert.equal(value.textLength, 120.5);
   assert.equal(value.playTimeNormal, 8);
   assert.equal(value.playTimeSlow, 20);
@@ -92,6 +94,10 @@ test('patch validates reference length and play time', () => {
   assert.throws(
     () => applyGamePatch(value, { textLength: '0' }),
     (error) => error.code === 'INVALID_TEXT_LENGTH',
+  );
+  assert.throws(
+    () => applyGamePatch(value, { ageRating: 'R21' }),
+    (error) => error.code === 'INVALID_AGE_RATING',
   );
   fs.rmSync(folder, { recursive: true, force: true });
 });

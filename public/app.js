@@ -12,12 +12,26 @@ const SORTS = {
   name: '名称顺序',
   added: '最近添加',
   duration: '游玩时长',
-  yearDesc: '发行年份（新→旧）',
-  yearAsc: '发行年份（旧→新）',
-  textLengthDesc: '文本量（多→少）',
-  textLengthAsc: '文本量（少→多）',
-  playTimeDesc: '常规游玩时间（长→短）',
-  playTimeAsc: '常规游玩时间（短→长）'
+  year: '发行年份',
+  textLength: '文本量',
+  playTime: '常规游玩时间'
+};
+const SORT_ALIASES = {
+  yearAsc: 'year',
+  yearDesc: 'year',
+  textLengthAsc: 'textLength',
+  textLengthDesc: 'textLength',
+  playTimeAsc: 'playTime',
+  playTimeDesc: 'playTime',
+};
+const SORT_DEFAULT_DIRECTIONS = {
+  recent: 'desc',
+  name: 'asc',
+  added: 'desc',
+  duration: 'desc',
+  year: 'desc',
+  textLength: 'desc',
+  playTime: 'desc',
 };
 
 const RECENT_RANGES = {
@@ -48,6 +62,7 @@ const TABS = {
   missing: { title: '待修复', eyebrow: 'NEEDS ATTENTION' }
 };
 
+const AGE_RATINGS = ['R18', 'R16', 'R12', 'R8', '全年龄', '其他'];
 const THEME_KEY = 'hoshimi-theme';
 const API_ONBOARDING_KEY = 'hoshimi:api-onboarding';
 
@@ -171,6 +186,7 @@ const state = {
   query: '',
   sort: 'recent',
   sorts: { all: 'recent', recent: 'recent', favorites: 'recent', missing: 'recent' },
+  sortDirections: { all: 'desc', recent: 'desc', favorites: 'desc', missing: 'desc' },
   view: 'grid',
   listPage: 1,
   listPageKey: '',
@@ -209,13 +225,34 @@ function sortForPage(tab = state.tab) {
   return normalizeSortKey(value);
 }
 
+function defaultSortDirection(sort) {
+  return SORT_DEFAULT_DIRECTIONS[sort] || 'desc';
+}
+
+function directionFromSortValue(value, sort = 'recent') {
+  const raw = String(value || '');
+  if (/Asc$/.test(raw)) return 'asc';
+  if (/Desc$/.test(raw)) return 'desc';
+  return defaultSortDirection(sort);
+}
+
+function sortDirectionForPage(tab = state.tab) {
+  const key = sortPageKey(tab);
+  const value = state.sortDirections && state.sortDirections[key];
+  return value === 'asc' || value === 'desc'
+    ? value
+    : defaultSortDirection(sortForPage(tab));
+}
+
 function syncSortForPage(tab = state.tab) {
   state.sort = sortForPage(tab);
+  state.sortDirection = sortDirectionForPage(tab);
 }
 
 function savePageSorts() {
   try {
     localStorage.setItem('hoshimi:sorts:v1', JSON.stringify(state.sorts));
+    localStorage.setItem('hoshimi:sort-directions:v1', JSON.stringify(state.sortDirections));
     localStorage.setItem('hoshimi:sort', state.sort || 'recent');
   } catch {}
 }
@@ -227,10 +264,19 @@ function setSortForCurrentPage(sort) {
   state.sorts = state.sorts || {};
   state.sorts[key] = sort;
   state.sort = sort;
+  state.sortDirections = state.sortDirections || {};
+  state.sortDirection = sortDirectionForPage();
   savePageSorts();
 }
 
-const SORT_ALIASES = { textLength: 'textLengthDesc', playTime: 'playTimeDesc' };
+function setSortDirectionForCurrentPage(direction) {
+  if (direction !== 'asc' && direction !== 'desc') return;
+  const key = sortPageKey();
+  state.sortDirections = state.sortDirections || {};
+  state.sortDirections[key] = direction;
+  state.sortDirection = direction;
+  savePageSorts();
+}
 
 function normalizeSortKey(value) {
   const key = SORT_ALIASES[value] || value;
@@ -407,7 +453,7 @@ function initDesktopTitlebar() {
       const action = button.dataset.tbAction;
       closeMenus();
       if (action === 'settings') openSettings();
-      else if (action === 'about') toast('星见 HOSHIMI v4.3.0 · 本地 Galgame 管理器', 'info');
+      else if (action === 'about') toast('星见 HOSHIMI v4.3.1 · 本地 Galgame 管理器', 'info');
       else if (action === 'devtools') {
         if (window.hoshimiHost?.openDevTools) window.hoshimiHost.openDevTools();
         else toast('开发者工具只在桌面端可用', 'info');
@@ -682,13 +728,24 @@ function loadPreferences() {
   try {
     const legacySort = localStorage.getItem('hoshimi:sort');
     let saved = {};
+    let savedDirections = {};
     try { saved = JSON.parse(localStorage.getItem('hoshimi:sorts:v1') || '{}') || {}; } catch {}
+    try { savedDirections = JSON.parse(localStorage.getItem('hoshimi:sort-directions:v1') || '{}') || {}; } catch {}
     const fallback = normalizeSortKey(legacySort);
+    const fallbackDirection = directionFromSortValue(legacySort, fallback);
     const sorts = {};
+    const sortDirections = {};
     for (const page of SORT_PAGES) {
-      sorts[page] = normalizeSortKey(saved[page] || fallback);
+      const rawSort = saved[page] || fallback;
+      const sort = normalizeSortKey(rawSort);
+      const savedDirection = savedDirections[page];
+      sorts[page] = sort;
+      sortDirections[page] = savedDirection === 'asc' || savedDirection === 'desc'
+        ? savedDirection
+        : (saved[page] ? directionFromSortValue(rawSort, sort) : fallbackDirection);
     }
     state.sorts = sorts;
+    state.sortDirections = sortDirections;
     syncSortForPage();
     const view = localStorage.getItem('hoshimi:view');
     if (view === 'grid' || view === 'list') state.view = view;
@@ -870,7 +927,7 @@ function renderChrome() {
   const aiLabel = $('#aiLabel');
   if (aiLabel) aiLabel.textContent = '设置';
 
-  $('#sortLabel').textContent = SORTS[state.sort] || SORTS.recent;
+  $('#sortLabel').textContent = `${SORTS[sortForPage()] || SORTS.recent} · ${sortDirectionForPage() === 'asc' ? '正序' : '倒序'}`;
   $$('.view-switch button').forEach(btn => btn.classList.toggle('active', btn.dataset.view === state.view));
 
   const runningScan = state.scanJob && state.scanJob.status === 'running';
@@ -936,54 +993,56 @@ function getFiltered() {
   }
 
   const activeSort = sortForPage();
+  const activeDirection = sortDirectionForPage();
+  const dir = activeDirection === 'asc' ? 1 : -1;
+  const byName = (a, b) => String(a.name).localeCompare(String(b.name), 'zh-Hans-CN');
   switch (activeSort) {
     case 'name':
-      list.sort((a, b) => String(a.name).localeCompare(String(b.name), 'zh-Hans-CN'));
+      list.sort((a, b) => dir * byName(a, b));
       break;
     case 'added':
-      list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      list.sort((a, b) => dir * ((a.createdAt || 0) - (b.createdAt || 0)) || byName(a, b));
       break;
     case 'duration':
-      list.sort((a, b) => (b.playSeconds || 0) - (a.playSeconds || 0));
+      list.sort((a, b) => dir * ((a.playSeconds || 0) - (b.playSeconds || 0)) || byName(a, b));
       break;
-    case 'textLengthAsc':
-    case 'textLengthDesc':
-    case 'playTimeAsc':
-    case 'playTimeDesc': {
-      const direction = activeSort.endsWith('Asc') ? 1 : -1;
-      const key = activeSort.startsWith('textLength') ? 'textLength' : 'playTimeNormal';
+    case 'textLength':
+    case 'playTime': {
+      const key = activeSort === 'textLength' ? 'textLength' : 'playTimeNormal';
       list.sort((a, b) => {
         const av = Number(a[key]) || 0;
         const bv = Number(b[key]) || 0;
-        if (!av && !bv) return String(a.name).localeCompare(String(b.name), 'zh-Hans-CN');
+        if (!av && !bv) return byName(a, b);
         if (!av) return 1;
         if (!bv) return -1;
-        return direction * (av - bv) || String(a.name).localeCompare(String(b.name), 'zh-Hans-CN');
+        return dir * (av - bv) || byName(a, b);
       });
       break;
     }
-    case 'yearAsc':
-    case 'yearDesc': {
-      const direction = activeSort === 'yearAsc' ? 1 : -1;
+    case 'year': {
       list.sort((a, b) => {
         const aYear = Number(a.releaseYear) || 0;
         const bYear = Number(b.releaseYear) || 0;
-        if (!aYear && !bYear) {
-          return String(a.name).localeCompare(String(b.name), 'zh-Hans-CN');
-        }
+        if (!aYear && !bYear) return byName(a, b);
         if (!aYear) return 1;
         if (!bYear) return -1;
-        return direction * (aYear - bYear)
-          || String(a.name).localeCompare(String(b.name), 'zh-Hans-CN');
+        return dir * (aYear - bYear) || byName(a, b);
       });
       break;
     }
-    default:
-      list.sort((a, b) => (b.lastPlayedAt || 0) - (a.lastPlayedAt || 0) || (b.createdAt || 0) - (a.createdAt || 0));
+    default: {
+      list.sort((a, b) => {
+        const aLast = Number(a.lastPlayedAt) || 0;
+        const bLast = Number(b.lastPlayedAt) || 0;
+        if (!aLast && !bLast) return byName(a, b);
+        if (!aLast) return 1;
+        if (!bLast) return -1;
+        return dir * (aLast - bLast) || dir * ((a.createdAt || 0) - (b.createdAt || 0)) || byName(a, b);
+      });
+    }
   }
   if (state.tab === 'missing') {
-    list.sort((a, b) => repairRank(b) - repairRank(a)
-      || String(a.name).localeCompare(String(b.name), 'zh-Hans-CN'));
+    list.sort((a, b) => dir * (repairRank(a) - repairRank(b)) || byName(a, b));
   }
   return list;
 }
@@ -2307,7 +2366,6 @@ function renderGamePageEditorial(game) {
     : '还没有简介。可以点「AI 补全」，或打开侧边编辑手动填写。';
   const aiSourcesTitle = (game.aiSources || []).join('\n');
   const favIcon = game.favorite ? 'star-fill' : 'star';
-  const coverCredit = game.coverCredit || (game.coverUrl ? '本地 / 程序封面' : '程序生成');
   return `
     <article class="game-page" style="--c1:${esc(c1)};--c2:${esc(c2)}">
       <div class="game-page-nav">
@@ -2385,7 +2443,7 @@ function renderGamePageEditorial(game) {
             <div class="game-fact-title">${icon('database')}作品档案</div>
             <div class="fact-row"><span>原名</span><b title="${esc(game.originalTitle || '')}">${esc(game.originalTitle || '—')}</b></div>
             <div class="fact-row"><span>文件夹</span><b title="${esc(game.folderName)}">${esc(game.folderName)}</b></div>
-            <div class="fact-row"><span>封面来源</span><b>${esc(coverCredit)}</b></div>
+            <div class="fact-row"><span>游戏类型</span><b>${esc(gameAgeRatingLabel(game))}</b></div>
             <div class="fact-row"><span>文本量</span><b>${esc(gameTextLengthLabel(game))}</b></div>
             <div class="fact-row"><span>游玩时间</span><b title="正常游玩 ~ 慢玩 / 细致游玩">${esc(gamePlayTimeLabel(game))}</b></div>
           </div>
@@ -2431,7 +2489,6 @@ function gamePageCommon(game) {
   const description = game.description || '还没有简介。可以点「AI 补全」，或打开侧边编辑手动填写。';
   const aiSourcesTitle = (game.aiSources || []).join('\n');
   const favIcon = game.favorite ? 'star-fill' : 'star';
-  const coverCredit = game.coverCredit || (game.coverUrl ? '本地 / 程序封面' : '程序生成');
   const hasKey = !!(state.settings.deepseek && state.settings.deepseek.hasKey);
   const tags = renderTags(game.tags, 12) || '<span class="section-hint">还没有标签</span>';
   const companies = gameCompanies(game);
@@ -2440,7 +2497,7 @@ function gamePageCommon(game) {
     ? `<img src="${esc(game.coverUrl)}" alt="${esc(game.name)}" draggable="false">`
     : '';
   const bg = game.coverUrl ? `url('${esc(game.coverUrl)}')` : 'none';
-  return { c1, c2, portrait, entryName, descriptionSource, canLaunch, launchLabel, description, aiSourcesTitle, favIcon, coverCredit, hasKey, tags, art, bg, companies, repair };
+  return { c1, c2, portrait, entryName, descriptionSource, canLaunch, launchLabel, description, aiSourcesTitle, favIcon, hasKey, tags, art, bg, companies, repair };
 }
 
 function renderGamePageStore(game) {
@@ -2516,7 +2573,7 @@ function renderGamePageStore(game) {
               <div><span>原名</span><b title="${esc(game.originalTitle || '')}">${esc(game.originalTitle || '—')}</b></div>
               <div><span>入口</span><b title="${esc(game.entry || '')}">${esc(c.entryName)}</b></div>
               <div><span>收藏</span><b>${game.favorite ? '已收藏' : '未收藏'}</b></div>
-              <div><span>封面来源</span><b>${esc(c.coverCredit)}</b></div>
+              <div><span>游戏类型</span><b>${esc(gameAgeRatingLabel(game))}</b></div>
               <div><span>文本量</span><b>${esc(gameTextLengthLabel(game))}</b></div>
               <div><span>游玩时间</span><b title="正常游玩 ~ 慢玩 / 细致游玩">${esc(gamePlayTimeLabel(game))}</b></div>
             </div>
@@ -2576,7 +2633,7 @@ function renderGamePageOfficial(game) {
         <div class="gps-official-feature-grid">
           <div class="gps-official-feature"><span>START</span><h3>启动信息</h3><p>${esc(c.entryName)}</p><small>${game.entryExists ? '入口已就绪' : '需要设置入口'} · ${(game.candidates || []).length} 个候选</small></div>
           <div class="gps-official-feature"><span>PLAY</span><h3>游玩记录</h3><p>${game.playCount || 0} 次启动 · ${esc(durationShort(game.playSeconds))}</p><small>最近：${esc(formatDate(game.lastPlayedAt))}</small></div>
-          <div class="gps-official-feature"><span>ARCHIVE</span><h3>作品档案</h3><p>${esc(game.originalTitle || game.name)}</p><small>${esc(game.folderName)} · ${esc(c.coverCredit)}</small></div>
+          <div class="gps-official-feature"><span>ARCHIVE</span><h3>作品档案</h3><p>${esc(game.originalTitle || game.name)}</p><small>${esc(game.folderName)} · ${esc(gameAgeRatingLabel(game))}</small></div>
         </div>
       </section>
       <section class="gps-official-details">
@@ -2584,7 +2641,7 @@ function renderGamePageOfficial(game) {
         <div class="gps-official-detail-grid">
           <div class="gps-official-detail"><span>原名</span><b>${esc(game.originalTitle || '—')}</b></div>
           <div class="gps-official-detail"><span>目录</span><b title="${esc(game.folderPath)}">${esc(game.folderPath)}</b></div>
-          <div class="gps-official-detail"><span>封面来源</span><b>${esc(c.coverCredit)}</b></div>
+          <div class="gps-official-detail"><span>游戏类型</span><b>${esc(gameAgeRatingLabel(game))}</b></div>
           <div class="gps-official-detail"><span>AI 来源</span><b title="${esc(c.aiSourcesTitle)}">${esc(c.descriptionSource)}</b></div>
           <div class="gps-official-detail"><span>收藏</span><b>${game.favorite ? '已收藏' : '未收藏'}</b></div>
         </div>
@@ -2645,7 +2702,7 @@ function renderGamePageArchive(game) {
           <div class="gps-vault-fields">
             <div><span>原名</span><b title="${esc(game.originalTitle || '')}">${esc(game.originalTitle || '—')}</b></div>
             <div><span>会社</span><b title="${esc(c.companies.join(' / '))}">${esc(c.companies.join(' / ') || '—')}</b></div>
-            <div><span>封面来源</span><b>${esc(c.coverCredit)}</b></div>
+            <div><span>游戏类型</span><b>${esc(gameAgeRatingLabel(game))}</b></div>
             <div><span>AI 来源</span><b title="${esc(c.aiSourcesTitle)}">${esc(c.descriptionSource)}</b></div>
             <div><span>文本量</span><b>${esc(gameTextLengthLabel(game))}</b></div>
             <div><span>游玩时间</span><b title="正常游玩 ~ 慢玩 / 细致游玩">${esc(gamePlayTimeLabel(game))}</b></div>
@@ -2856,6 +2913,7 @@ function metadataMissingFields(game) {
 function enrichMissingFields(game) {
   const missing = metadataMissingFields(game);
   if (!gameCompanies(game).length) missing.push('会社');
+  if (gameAgeRatingLabel(game) === '—') missing.push('游戏类型');
   if (!game.textLength && isTextFocusedGame(game)) missing.push('文本量');
   if (!game.playTimeNormal || !game.playTimeSlow) missing.push('游玩时间');
   return missing;
@@ -2868,6 +2926,10 @@ function isTextFocusedGame(game) {
     game.name || '',
   ].join(' ');
   return /视觉小说|文字冒险|galgame|adv|剧情|恋爱|悬疑|推理|日常|校园|泣系|萌系|拔作|ノベル|ビジュアルノベル/i.test(text);
+}
+
+function gameAgeRatingLabel(game) {
+  return AGE_RATINGS.includes(game.ageRating) ? game.ageRating : '—';
 }
 
 function gameCompanies(game) {
@@ -3084,6 +3146,7 @@ function makeDraft(game) {
     name: game.name || '',
     originalTitle: game.originalTitle || '',
     releaseYear: game.releaseYear ? String(game.releaseYear) : '',
+    ageRating: game.ageRating || '',
     textLength: game.textLength != null ? String(game.textLength) : '',
     playTimeNormal: game.playTimeNormal != null ? String(game.playTimeNormal) : '',
     playTimeSlow: game.playTimeSlow != null ? String(game.playTimeSlow) : '',
@@ -3212,6 +3275,7 @@ function captureLibraryViewState() {
     collectionId: state.collectionId,
     query: state.query,
     sort: state.sort,
+    sortDirection: sortDirectionForPage(),
     view: state.view,
     hash: location.hash || '#/',
     scrollTop: main ? main.scrollTop : 0,
@@ -3228,6 +3292,10 @@ function restoreLibraryViewState(snapshot) {
     const key = sortPageKey(snapshot.tab || state.tab);
     state.sorts[key] = snapshotSort;
     state.sort = snapshotSort;
+    state.sortDirections = state.sortDirections || {};
+    state.sortDirections[key] = snapshot.sortDirection === 'asc' || snapshot.sortDirection === 'desc'
+      ? snapshot.sortDirection
+      : directionFromSortValue(snapshot.sort, snapshotSort);
   }
   if (snapshot.view === 'grid' || snapshot.view === 'list') state.view = snapshot.view;
 }
@@ -3380,6 +3448,13 @@ function renderDataDrawer() {
               <label>会社</label>
               <input class="input" data-field="companiesText" value="${esc(draft.companiesText)}" maxlength="500" placeholder="多个会社用 / 或、分隔">
             </div>
+            <div class="field field-full">
+              <label>游戏类型</label>
+              <div class="age-rating-options" role="group" aria-label="游戏类型">
+                <button class="age-rating-option ${draft.ageRating ? '' : 'active'}" type="button" data-action="set-age-rating" data-value="" aria-pressed="${draft.ageRating ? 'false' : 'true'}">未标注</button>
+                ${AGE_RATINGS.map((rating) => `<button class="age-rating-option ${draft.ageRating === rating ? 'active' : ''}" type="button" data-action="set-age-rating" data-value="${rating}" aria-pressed="${draft.ageRating === rating}">${rating}</button>`).join('')}
+              </div>
+            </div>
           </div>
 
           <div class="section">
@@ -3387,7 +3462,7 @@ function renderDataDrawer() {
               <div class="section-title">${icon('edit')}简介<span class="required-star" title="必填">*</span></div>
               <div class="drawer-ai-actions">
                 ${missingFields.length ? `<button class="btn btn-ghost btn-sm drawer-ai-inline" type="button" data-action="enrich-missing" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="只补全缺少的资料，不覆盖已有内容">${icon('plus')}AI 补缺</button>` : ''}
-                <button class="btn btn-soft btn-sm drawer-ai-inline" type="button" data-action="enrich" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="AI 补全会覆盖名称 / 原名 / 发行年份 / 会社 / 简介 / 标签">${icon(aiBusy ? 'refresh' : 'sparkles', aiBusy ? 'spin' : '')}${aiBusy ? '补全中…' : 'AI 补全资料'}</button>
+                <button class="btn btn-soft btn-sm drawer-ai-inline" type="button" data-action="enrich" data-id="${game.id}" ${aiBusy || !hasKey ? 'disabled' : ''} title="AI 补全会覆盖名称 / 原名 / 发行年份 / 游戏类型 / 会社 / 简介 / 标签 / 文本量 / 游玩时间">${icon(aiBusy ? 'refresh' : 'sparkles', aiBusy ? 'spin' : '')}${aiBusy ? '补全中…' : 'AI 补全资料'}</button>
               </div>
             </div>
             <div class="field">
@@ -3646,6 +3721,7 @@ async function saveDrawer({ silent = false } = {}) {
         originalTitle: draft.originalTitle.trim(),
         companies: parseTags(draft.companiesText),
         releaseYear: releaseYear ? Number(releaseYear) : null,
+        ageRating: draft.ageRating || null,
         textLength,
         playTimeNormal,
         playTimeSlow,
@@ -3728,7 +3804,7 @@ async function enrichGame(id) {
   }
   const confirmed = await confirmDialog({
     title: '用 AI 覆盖当前资料？',
-    text: 'AI 补全会覆盖名称、简介和标签，包括你手动写的内容。启动入口、存档和游戏文件不会改动。',
+    text: 'AI 补全会覆盖名称、简介、标签、文本量、游玩时间和游戏类型，包括你手动写的内容。启动入口、存档和游戏文件不会改动。',
     confirmText: '覆盖并补全',
     danger: true
   });
@@ -4171,28 +4247,25 @@ function renderScanDock() {
 function openSortMenu(anchor) {
   const rect = anchor.getBoundingClientRect();
   const activeSort = sortForPage();
-  const normalKeys = ['recent', 'name', 'added', 'duration'];
-  const normalItems = normalKeys.map((key) =>
+  const activeDirection = sortDirectionForPage();
+  const items = Object.keys(SORTS).map((key) =>
     `<button class="menu-item" type="button" data-action="set-sort" data-sort="${key}">
       ${key === activeSort ? '<span style="width:14px;color:var(--accent)">✓</span>' : '<span style="width:14px"></span>'}
       <span>${SORTS[key]}</span>
     </button>`
   ).join('');
-  const groups = [
-    { label: '发行年份', options: [['yearDesc', '新→旧'], ['yearAsc', '旧→新']] },
-    { label: '文本量', options: [['textLengthDesc', '多→少'], ['textLengthAsc', '少→多']] },
-    { label: '常规游玩时间', options: [['playTimeDesc', '长→短'], ['playTimeAsc', '短→长']] },
-  ];
-  const groupRows = groups.map((group) => `
+  const direction = `
     <div class="menu-sort-group">
-      <span class="menu-sort-label">${group.label}</span>
+      <span class="menu-sort-label">方向</span>
       <div class="menu-sort-dirs">
-        ${group.options.map(([key, label]) => `<button class="menu-sort-dir ${key === activeSort ? 'active' : ''}" type="button" data-action="set-sort" data-sort="${key}" aria-pressed="${key === activeSort}">${label}</button>`).join('')}
+        <button class="menu-sort-dir ${activeDirection === 'asc' ? 'active' : ''}" type="button" data-action="set-sort-direction" data-direction="asc" aria-pressed="${activeDirection === 'asc'}">正序</button>
+        <button class="menu-sort-dir ${activeDirection === 'desc' ? 'active' : ''}" type="button" data-action="set-sort-direction" data-direction="desc" aria-pressed="${activeDirection === 'desc'}">倒序</button>
       </div>
-    </div>`).join('');
-  openMenu(`<div class="menu-label">排序方式</div>${normalItems}<div class="menu-sep"></div>${groupRows}`, rect.right - 260, rect.bottom + 8);
+    </div>
+    <div class="menu-sort-hint">未填写的项目始终排在最后</div>`;
+  openMenu(`<div class="menu-label">排序方式</div>${items}<div class="menu-sep"></div>${direction}`, rect.right - 230, rect.bottom + 8);
   const menu = $('#menuRoot .menu');
-  if (menu) menu.style.minWidth = '260px';
+  if (menu) menu.style.minWidth = '230px';
 }
 
 function openContextMenu(game, event) {
@@ -4420,7 +4493,7 @@ function renderSettingsModal() {
             <p>所有配置只保存在本机。</p>
           </div>
           <nav class="settings-nav" aria-label="设置分类">${nav}</nav>
-          <div class="settings-side-foot">HOSHIMI v4.3.0 · LOCAL</div>
+          <div class="settings-side-foot">HOSHIMI v4.3.1 · LOCAL</div>
         </aside>
         <section class="settings-main">
           <header class="settings-main-head">
@@ -4758,7 +4831,7 @@ function renderCoverModal() {
           <button class="icon-btn modal-close" type="button" data-action="close-modal" aria-label="关闭">${icon('x')}</button>
         </div>
         <div class="modal-body">
-          ${game && game.coverUrl ? `<div style="margin-bottom:12px"><img src="${esc(game.coverUrl)}" alt="" style="width:100%;max-height:220px;object-fit:cover;object-position:center 22%;border-radius:14px;border:1px solid var(--line)"></div>${game.coverCredit ? `<div class="settings-note" style="margin:-4px 0 12px">当前封面来源：${esc(game.coverCredit)}</div>` : ''}` : ''}
+          ${game && game.coverUrl ? `<div style="margin-bottom:12px"><img src="${esc(game.coverUrl)}" alt="" style="width:100%;max-height:220px;object-fit:cover;object-position:center 22%;border-radius:14px;border:1px solid var(--line)"></div>` : ''}
           ${data.loading ? `<div class="cover-loading">${icon('refresh', 'spin')}正在读取图片…</div>` : `<div class="cover-modal-grid">${grid}</div>`}
           ${data.error ? `<div class="entry-empty" style="margin-top:10px">${esc(data.error)}</div>` : ''}
           <div class="cover-actions">
@@ -6005,6 +6078,12 @@ async function handleAction(action, el, event) {
       renderChrome();
       renderView();
       break;
+    case 'set-sort-direction':
+      setSortDirectionForCurrentPage(el.dataset.direction);
+      closeMenu();
+      renderChrome();
+      renderView();
+      break;
     case 'set-recent-range':
       await setRecentRange(el.dataset.range);
       break;
@@ -6094,6 +6173,18 @@ async function handleAction(action, el, event) {
       const path = el.getAttribute('data-entry') || '';
       state.draft.entry = path;
       $$('#drawerRoot .entry-row').forEach(row => row.classList.toggle('selected', row.getAttribute('data-entry') === path));
+      markDirty();
+      break;
+    }
+    case 'set-age-rating': {
+      if (!state.draft) break;
+      const value = el.getAttribute('data-value') || '';
+      state.draft.ageRating = AGE_RATINGS.includes(value) ? value : '';
+      $$('#drawerRoot .age-rating-option').forEach((button) => {
+        const active = (button.getAttribute('data-value') || '') === state.draft.ageRating;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
       markDirty();
       break;
     }

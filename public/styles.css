@@ -4926,3 +4926,27 @@ html[data-theme="light"] .row-reference { color: var(--faint); }
 html[data-theme="light"] .menu-sort-dir { border-color: var(--line-strong); }
 html[data-theme="light"] .menu-sort-dir:hover { background: rgba(46,37,56,.045); }
 html[data-theme="light"] .menu-sort-dir.active { color: var(--accent); border-color: rgba(110,86,198,.3); background: rgba(110,86,198,.08); }
+.menu-sort-hint { padding: 1px 10px 6px; color: var(--faint); font-size: 8.5px; letter-spacing: 0.02em; }
+/* Age rating chip picker */
+.drawer-meta-grid .field-full { grid-column: 1 / -1; }
+.age-rating-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.age-rating-option {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color .18s var(--ease), border-color .18s var(--ease), background .18s var(--ease);
+}
+.age-rating-option:hover { color: var(--text); border-color: var(--line-strong); background: rgba(255, 255, 255, 0.05); }
+.age-rating-option.active { color: var(--accent); border-color: rgba(196, 181, 253, .38); background: rgba(196, 181, 253, .11); }
+.age-rating-option.active[data-value="R18"] { color: #fda4af; border-color: rgba(244, 63, 94, .3); background: rgba(244, 63, 94, .1); }
+html[data-theme="light"] .age-rating-option { border-color: var(--line-strong); }
+html[data-theme="light"] .age-rating-option:hover { background: rgba(46, 37, 56, .045); }
+html[data-theme="light"] .age-rating-option.active { color: var(--accent); border-color: rgba(110, 86, 198, .3); background: rgba(110, 86, 198, .08); }
+html[data-theme="light"] .age-rating-option.active[data-value="R18"] { color: #b91c1c; border-color: rgba(185, 28, 28, .25); background: rgba(185, 28, 28, .07); }

@@ -1,6 +1,6 @@
 param(
-  [ValidateSet("4.3", "4.2", "4.1", "3.1", "2.1", "1.1", "0.1")]
-  [string]$Version = "4.3",
+  [ValidateSet("4.3.1", "4.3", "4.2", "4.1", "3.1", "2.1", "1.1", "0.1")]
+  [string]$Version = "4.3.1",
   [string]$SourceDir = "",
   [string]$OutputDir = "",
   [string]$Iscc = ""
@@ -15,8 +15,8 @@ if (-not $OutputDir) {
 $OutputDir = [IO.Path]::GetFullPath($OutputDir)
 
 if (-not $SourceDir) {
-  if ($Version -eq "4.3") {
-    $SourceDir = Join-Path $root "dist\Hoshimi-4.3-Desktop"
+  if ($Version -eq "4.3.1") {
+    $SourceDir = Join-Path $root "dist\Hoshimi-4.3.1-Desktop"
   } elseif ($Version -eq "4.1") {
     $SourceDir = Join-Path $root "dist\Hoshimi-4.1-Desktop"
   } elseif ($Version -eq "3.1") {

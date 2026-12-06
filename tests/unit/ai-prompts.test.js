@@ -52,6 +52,7 @@ test('applyAiResults respects user edits, low confidence, and sources', () => {
           name: 'New Name',
           description: 'Description',
           releaseYear: 2019,
+          ageRating: 'R18',
           textLength: 120.5,
           playTimeNormal: 8,
           playTimeSlow: 20,
@@ -71,6 +72,7 @@ test('applyAiResults respects user edits, low confidence, and sources', () => {
   assert.equal(target.name, 'New Name');
   assert.equal(target.description, 'Description');
   assert.equal(target.releaseYear, 2019);
+  assert.equal(target.ageRating, 'R18');
   assert.equal(target.textLength, 120.5);
   assert.equal(target.playTimeNormal, 8);
   assert.equal(target.playTimeSlow, 20);
@@ -124,6 +126,7 @@ test('applyAiResults fillMissing only fills empty fields', () => {
     description: 'Existing description',
     originalTitle: 'Existing original',
     releaseYear: 2018,
+    ageRating: '全年龄',
     textLength: 50,
     playTimeNormal: 4,
     playTimeSlow: 12,
@@ -139,6 +142,7 @@ test('applyAiResults fillMissing only fills empty fields', () => {
         description: 'New description',
         originalTitle: 'New original',
         releaseYear: 2024,
+        ageRating: 'R18',
         textLength: 200,
         playTimeNormal: 10,
         playTimeSlow: 30,
@@ -156,6 +160,7 @@ test('applyAiResults fillMissing only fills empty fields', () => {
   assert.equal(target.description, 'Existing description');
   assert.equal(target.originalTitle, 'Existing original');
   assert.equal(target.releaseYear, 2018);
+  assert.equal(target.ageRating, '全年龄');
   assert.equal(target.textLength, 50);
   assert.equal(target.playTimeNormal, 4);
   assert.equal(target.playTimeSlow, 12);

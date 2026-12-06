@@ -43,8 +43,8 @@
 前往 [Releases](https://github.com/chaoshi1946/hoshimi/releases/latest) 下载：
 
 ```text
-Hoshimi-4.3-Setup.exe    安装版（推荐）
-Hoshimi-4.3-Green.zip    绿色版，解压即用
+Hoshimi-4.3.1-Setup.exe    安装版（推荐）
+Hoshimi-4.3.1-Green.zip    绿色版，解压即用
 ```
 
 首次启动会引导你设置游戏主目录。没有主目录时，星见会在自己的 `data/library` 下创建一个默认目录。

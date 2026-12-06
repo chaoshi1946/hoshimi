@@ -5,7 +5,7 @@ const fsp = fs.promises;
 const path = require('node:path');
 const http = require('node:http');
 const { spawn, execFileSync } = require('node:child_process');
-const { app, BrowserWindow, ipcMain, shell, Menu, Tray, Notification, nativeTheme, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, Tray, Notification, screen, nativeTheme, globalShortcut } = require('electron');
 
 const rootDir = app.isPackaged ? path.dirname(process.resourcesPath) : path.resolve(__dirname, '..');
 const appPath = app.isPackaged ? path.join(process.resourcesPath, 'app') : rootDir;
@@ -13,6 +13,7 @@ const dataDir = path.join(rootDir, 'data');
 const logDir = path.join(dataDir, 'logs');
 const runtimeFile = path.join(dataDir, 'runtime.json');
 const uiThemeFile = path.join(dataDir, 'ui-theme.json');
+const windowStateFile = path.join(dataDir, 'window-state.json');
 const appLog = path.join(logDir, 'desktop.log');
 const titleBarHeight = 46;
 
@@ -369,12 +370,76 @@ function syncDevShortcut() {
   }
 }
 
+function normalizeWindowState(raw) {
+  const fallback = { width: 1500, height: 900, x: null, y: null, maximized: false };
+  if (!raw || typeof raw !== 'object') return fallback;
+  const width = Math.max(1000, Math.round(Number(raw.width) || fallback.width));
+  const height = Math.max(640, Math.round(Number(raw.height) || fallback.height));
+  const x = Number.isFinite(Number(raw.x)) ? Math.round(Number(raw.x)) : null;
+  const y = Number.isFinite(Number(raw.y)) ? Math.round(Number(raw.y)) : null;
+  const state = { width, height, x, y, maximized: !!raw.maximized };
+  if (x === null || y === null) return { ...state, x: null, y: null };
+  const visible = screen.getAllDisplays().some((display) => {
+    const area = display.workArea;
+    const overlapX = Math.max(0, Math.min(x + width, area.x + area.width) - Math.max(x, area.x));
+    const overlapY = Math.max(0, Math.min(y + height, area.y + area.height) - Math.max(y, area.y));
+    return overlapX >= 120 && overlapY >= 80;
+  });
+  if (!visible) {
+    const area = screen.getPrimaryDisplay().workArea;
+    return {
+      ...state,
+      x: Math.round(area.x + Math.max(0, (area.width - width) / 2)),
+      y: Math.round(area.y + Math.max(0, (area.height - height) / 2)),
+    };
+  }
+  return state;
+}
+
+function loadWindowState() {
+  try {
+    return normalizeWindowState(JSON.parse(fs.readFileSync(windowStateFile, 'utf8')));
+  } catch {
+    return normalizeWindowState(null);
+  }
+}
+
+function saveWindowState() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  try {
+    const normal = mainWindow.getNormalBounds();
+    const data = {
+      x: normal.x,
+      y: normal.y,
+      width: normal.width,
+      height: normal.height,
+      maximized: mainWindow.isMaximized(),
+    };
+    fs.mkdirSync(dataDir, { recursive: true });
+    const temp = windowStateFile + '.tmp';
+    fs.writeFileSync(temp, JSON.stringify(data, null, 2), 'utf8');
+    fs.renameSync(temp, windowStateFile);
+  } catch (error) {
+    log('save window state failed: ' + (error && error.stack ? error.stack : error));
+  }
+}
+
+let windowStateTimer = null;
+function scheduleWindowStateSave() {
+  if (windowStateTimer) clearTimeout(windowStateTimer);
+  windowStateTimer = setTimeout(() => {
+    windowStateTimer = null;
+    saveWindowState();
+  }, 350);
+}
+
 function createWindow() {
   const icon = path.join(rootDir, 'hoshimi.ico');
   const initialLight = storedThemeLight();
-  mainWindow = new BrowserWindow({
-    width: 1500,
-    height: 900,
+  const savedState = loadWindowState();
+  const windowOptions = {
+    width: savedState.width,
+    height: savedState.height,
     minWidth: 1000,
     minHeight: 640,
     show: false,
@@ -393,22 +458,37 @@ function createWindow() {
       sandbox: false,
       spellcheck: false
     }
-  });
+  };
+  if (savedState.x !== null && savedState.y !== null) {
+    windowOptions.x = savedState.x;
+    windowOptions.y = savedState.y;
+  }
+  mainWindow = new BrowserWindow(windowOptions);
 
   Menu.setApplicationMenu(null);
   mainWindow.setMenuBarVisibility(false);
   mainWindow.once('ready-to-show', () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (savedState.maximized) mainWindow.maximize();
     mainWindow.show();
     mainWindow.focus();
     setTimeout(sendWindowState, 350);
   });
   mainWindow.on('focus', syncDevShortcut);
   mainWindow.on('blur', syncDevShortcut);
-  mainWindow.on('maximize', sendWindowState);
-  mainWindow.on('unmaximize', sendWindowState);
+  mainWindow.on('resize', scheduleWindowStateSave);
+  mainWindow.on('move', scheduleWindowStateSave);
+  mainWindow.on('maximize', () => {
+    sendWindowState();
+    saveWindowState();
+  });
+  mainWindow.on('unmaximize', () => {
+    sendWindowState();
+    saveWindowState();
+  });
   mainWindow.webContents.on('did-finish-load', sendWindowState);
   mainWindow.on('close', (event) => {
+    saveWindowState();
     if (quitting) return;
     event.preventDefault();
     decideWindowClose();
@@ -488,6 +568,7 @@ ipcMain.on('hoshimi:edit', (_event, action) => {
 
 app.on('before-quit', () => {
   quitting = true;
+  saveWindowState();
   stopRunningWatch();
   destroyTray();
   stopServer();

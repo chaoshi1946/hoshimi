@@ -8,6 +8,13 @@ const { isInside, isFile } = require('../../shared/path-utils');
 const { cleanFolderName, paletteFor } = require('./identity');
 const { coverHashBuffer, coverHashFile, imageDimensions } = require('../cover/image');
 
+const AGE_RATINGS = ['R18', 'R16', 'R12', 'R8', '全年龄', '其他'];
+
+function normalizeAgeRating(value) {
+  const text = String(value == null ? '' : value).trim();
+  return AGE_RATINGS.includes(text) ? text : null;
+}
+
 function normalizePositiveNumber(value, max = 100000) {
   if (value === null || value === undefined || value === '') return null;
   const number = Number(value);
@@ -119,6 +126,7 @@ function normalizeGame(game) {
     name: game.name || cleanFolderName(game.folderName || path.basename(game.folderPath)),
     originalTitle: game.originalTitle || '',
     releaseYear: normalizeReleaseYear(game.releaseYear),
+    ageRating: normalizeAgeRating(game.ageRating),
     textLength: normalizePositiveNumber(game.textLength, 100000),
     playTimeNormal: normalizePositiveNumber(game.playTimeNormal, 10000),
     playTimeSlow: normalizePositiveNumber(game.playTimeSlow, 10000),
@@ -153,6 +161,7 @@ function normalizeGame(game) {
       tags: !!game.userEdited?.tags,
       entry: !!game.userEdited?.entry,
       releaseYear: !!game.userEdited?.releaseYear,
+      ageRating: !!game.userEdited?.ageRating,
       companies: !!game.userEdited?.companies,
       textLength: !!game.userEdited?.textLength,
       playTimeNormal: !!game.userEdited?.playTimeNormal,
@@ -176,4 +185,4 @@ function normalizeGame(game) {
   };
 }
 
-module.exports = { normalizeGame, normalizeReleaseYear, normalizePositiveNumber };
+module.exports = { normalizeGame, normalizeReleaseYear, normalizePositiveNumber, normalizeAgeRating, AGE_RATINGS };
