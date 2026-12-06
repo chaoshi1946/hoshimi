@@ -453,7 +453,7 @@ function initDesktopTitlebar() {
       const action = button.dataset.tbAction;
       closeMenus();
       if (action === 'settings') openSettings();
-      else if (action === 'about') toast('星见 HOSHIMI v4.3.1 · 本地 Galgame 管理器', 'info');
+      else if (action === 'about') toast('星见 HOSHIMI v4.3.2 · 本地 Galgame 管理器', 'info');
       else if (action === 'devtools') {
         if (window.hoshimiHost?.openDevTools) window.hoshimiHost.openDevTools();
         else toast('开发者工具只在桌面端可用', 'info');
@@ -634,6 +634,7 @@ async function boot() {
   try {
     const data = await api('/api/state');
     applyState(data, { attachDone: false });
+    state.lastDataSignature = stateSignature(data);
     await new Promise(resolve => setTimeout(resolve, 220));
     state.booted = true;
     renderChrome();
@@ -651,7 +652,7 @@ async function boot() {
     window.addEventListener('popstate', applyHash);
     setInterval(() => {
       if (state.games.some(game => game.running)) {
-        refreshState({ silent: true }).catch(() => {});
+        refreshState({ silent: true, onlyIfChanged: true }).catch(() => {});
       }
     }, 8000);
   } catch (err) {
@@ -869,11 +870,24 @@ function applyState(data, { attachDone = true } = {}) {
   if (state.scanJob && state.scanJob.status !== 'running') scheduleScanHide();
 }
 
-async function refreshState({ silent = false } = {}) {
+function stateSignature(data) {
+  return JSON.stringify({
+    games: data.games,
+    settings: data.settings,
+    stats: data.stats,
+    collections: data.collections,
+    activeScan: data.activeScan,
+  });
+}
+
+async function refreshState({ silent = false, onlyIfChanged = false } = {}) {
   try {
     const data = await api('/api/state');
+    const signature = stateSignature(data);
+    const changed = signature !== state.lastDataSignature;
     applyState(data);
-    if (state.booted) {
+    state.lastDataSignature = signature;
+    if (state.booted && (!onlyIfChanged || changed)) {
       renderChrome();
       renderView();
       renderScanDock();
@@ -2798,10 +2812,11 @@ function pickFeatured(list) {
   if (current && list.some(g => g.id === current.id)) return current;
   const playable = list.filter(g => g.folderExists && g.entryExists);
   const pool = playable.length ? playable : list;
-  const favorite = pool.filter(g => g.favorite && g.folderExists);
-  const recent = pool.filter(g => g.lastPlayedAt).sort((a, b) => b.lastPlayedAt - a.lastPlayedAt);
   const withArt = pool.filter(g => g.coverUrl && g.folderExists);
-  const chosen = favorite[0] || recent[0] || withArt[0] || pool[0] || null;
+  const candidates = withArt.length ? withArt : pool;
+  const chosen = candidates.length
+    ? candidates[Math.floor(Math.random() * candidates.length)]
+    : null;
   if (chosen) state.featuredId = chosen.id;
   return chosen;
 }
@@ -4493,7 +4508,7 @@ function renderSettingsModal() {
             <p>所有配置只保存在本机。</p>
           </div>
           <nav class="settings-nav" aria-label="设置分类">${nav}</nav>
-          <div class="settings-side-foot">HOSHIMI v4.3.1 · LOCAL</div>
+          <div class="settings-side-foot">HOSHIMI v4.3.2 · LOCAL</div>
         </aside>
         <section class="settings-main">
           <header class="settings-main-head">
