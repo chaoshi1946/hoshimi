@@ -4950,3 +4950,27 @@ html[data-theme="light"] .age-rating-option { border-color: var(--line-strong); 
 html[data-theme="light"] .age-rating-option:hover { background: rgba(46, 37, 56, .045); }
 html[data-theme="light"] .age-rating-option.active { color: var(--accent); border-color: rgba(110, 86, 198, .3); background: rgba(110, 86, 198, .08); }
 html[data-theme="light"] .age-rating-option.active[data-value="R18"] { color: #b91c1c; border-color: rgba(185, 28, 28, .25); background: rgba(185, 28, 28, .07); }
+/* Always-visible download glance */
+.download-task-glance {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding-top: 7px;
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: 9.5px;
+}
+.download-task-glance > span { white-space: nowrap; }
+.download-glance-speed { color: var(--accent-2); }
+.download-glance-target {
+  margin-left: auto;
+  min-width: 0;
+  max-width: 46%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.download-glance-target .ic { width: 11px; height: 11px; opacity: .65; flex: none; }

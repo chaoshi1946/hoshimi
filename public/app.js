@@ -346,13 +346,13 @@ function durationText(seconds) {
   if (minutes < 60) return minutes + ' 分钟';
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return rest ? hours + ' 小时 ' + rest + ' 分' : hours + ' 小时';
+  return rest ? hours + ' 小时 ' + rest + ' 分钟' : hours + ' 小时';
 }
 function durationShort(seconds) {
   const sec = Number(seconds) || 0;
   if (!sec) return '—';
   if (sec < 60) return Math.round(sec) + ' 秒';
-  if (sec < 3600) return Math.max(1, Math.round(sec / 60)) + ' 分';
+  if (sec < 3600) return Math.max(1, Math.round(sec / 60)) + ' 分钟';
   return (sec / 3600).toFixed(1) + ' 小时';
 }
 function debounce(fn, wait) {
@@ -453,7 +453,7 @@ function initDesktopTitlebar() {
       const action = button.dataset.tbAction;
       closeMenus();
       if (action === 'settings') openSettings();
-      else if (action === 'about') toast('星见 HOSHIMI v4.3.2 · 本地 Galgame 管理器', 'info');
+      else if (action === 'about') toast('星见 HOSHIMI v4.3.3 · 本地 Galgame 管理器', 'info');
       else if (action === 'devtools') {
         if (window.hoshimiHost?.openDevTools) window.hoshimiHost.openDevTools();
         else toast('开发者工具只在桌面端可用', 'info');
@@ -1233,6 +1233,7 @@ function renderDownloadTask(task) {
   const logs = (task.logs || []).slice(-3).map(line => `<div class="task-log">${esc(line.m)}</div>`).join('');
   const speedText = (task.status === 'downloading' || running) && task.speed ? `${fmtBytes(task.speed)}/s` : '—';
   const etaText = (task.status === 'downloading' || running) && task.eta ? fmtEta(task.eta) : (task.status === 'done' ? '已完成' : '—');
+  const targetPath = currentLink?.filePath || task.filePath || task.targetDir || '';
   const collapsed = isTaskCollapsed(task);
   return `
     <div class="download-task ${task.status} ${collapsed ? 'is-collapsed' : ''}">
@@ -1240,6 +1241,11 @@ function renderDownloadTask(task) {
         <div class="download-task-title"><span class="download-status">${downloadStatusLabel(task.status)}</span><strong title="${esc(name)}">${esc(name)}</strong></div>
         <div class="download-task-percent">${percent.toFixed(1)}<span>%</span></div>
         <button class="task-collapse-btn ${collapsed ? '' : 'is-open'}" type="button" data-action="acq-toggle-task" data-id="${esc(task.id)}" aria-expanded="${!collapsed}" title="${collapsed ? '展开任务' : '收起任务'}">${icon('chevron-down')}</button>
+      </div>
+      <div class="download-task-glance">
+        <span>${fmtBytes(task.got)} / ${fmtBytes(task.size)}</span>
+        <span class="download-glance-speed">${esc(speedText)}</span>
+        <span class="download-glance-target" title="${esc(targetPath)}">${icon('folder')}${esc(targetPath || '目标目录未设置')}</span>
       </div>
       <div class="download-task-body">
       <div class="download-task-meta">${esc(host)}${task.node ? ` · ${esc(task.node)}${task.colo ? ' (' + esc(task.colo) + ')' : ''}` : ''}<br><span>${esc(task.targetDir)}</span></div>
@@ -1664,7 +1670,7 @@ function renderAcquisitionPage() {
       <div class="acq3-library-stats">
         <span><b>${roots.length}</b> 个主文件夹</span>
         <span><b>${state.games.length}</b> 部游戏已收录</span>
-        <span><b>${activeDownloads.length}</b> 个下载进行中</span>
+        <span><b id="acqLibraryActiveCount">${activeDownloads.length}</b> 个下载进行中</span>
       </div>
       ${renderFastScanPanel()}
     </section>`;
@@ -1682,7 +1688,7 @@ function renderAcquisitionPage() {
           <i></i>
           <span><b>${roots.length}</b> 个目录</span>
           <i></i>
-          <span class="${activeDownloads.length ? 'is-live' : ''}"><b>${activeDownloads.length}</b> 个下载中</span>
+          <span id="acqHeaderActive" class="${activeDownloads.length ? 'is-live' : ''}"><b id="acqHeaderActiveCount">${activeDownloads.length}</b> 个下载中</span>
         </div>
       </header>
       ${renderAcqActivity()}
@@ -1830,10 +1836,13 @@ function stopAcqPolling() {
 function updateAcqTaskList(fromPoll = false) {
   const acquireCount = $('#countAcquire');
   if (acquireCount) acquireCount.textContent = state.downloads.length;
-  if (fromPoll && document.querySelector('#acqTaskList .download-routes[open], #acqTaskList .task-log-details[open]')) {
-    // Do not replace the task DOM while the user is reading speed details or logs.
-    return;
-  }
+  const activeCount = state.downloads.filter(task => ['queued', 'probing', 'downloading', 'extracting', 'processing'].includes(task.status)).length;
+  const headerActive = $('#acqHeaderActive');
+  if (headerActive) headerActive.classList.toggle('is-live', activeCount > 0);
+  const headerCount = $('#acqHeaderActiveCount');
+  if (headerCount) headerCount.textContent = activeCount;
+  const libraryCount = $('#acqLibraryActiveCount');
+  if (libraryCount) libraryCount.textContent = activeCount;
   const el = $('#acqTaskList');
   if (el) {
     el.querySelectorAll('.download-routes[open]').forEach(details => {
@@ -3799,6 +3808,9 @@ async function launchGame(id, { fromDrawer = false } = {}) {
     renderView();
     if (state.drawerId === id) renderDrawer();
     toast('正在启动「' + (result.game?.name || game.name) + '」', 'success');
+    if (result.elevated) {
+      toast('需要管理员权限：如果弹出 UAC 窗口，请点击“是”', 'info', 8000);
+    }
     setTimeout(() => { refreshState({ silent: true }).catch(() => {}); }, 1500);
   } catch (err) {
     toast(err.message, 'error');
@@ -4508,7 +4520,7 @@ function renderSettingsModal() {
             <p>所有配置只保存在本机。</p>
           </div>
           <nav class="settings-nav" aria-label="设置分类">${nav}</nav>
-          <div class="settings-side-foot">HOSHIMI v4.3.2 · LOCAL</div>
+          <div class="settings-side-foot">HOSHIMI v4.3.3 · LOCAL</div>
         </aside>
         <section class="settings-main">
           <header class="settings-main-head">

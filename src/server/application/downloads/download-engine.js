@@ -705,6 +705,37 @@ async function resolveDownloadConflict(task, overwrite) {
 }
 
 
+  function recoverInterruptedProcessing() {
+    let changed = false;
+    for (const task of downloads) {
+      delete task._processing;
+      if (['extracting', 'processing'].includes(task.status)) {
+        task.status = 'queued';
+        task.error = '';
+        task.speed = 0;
+        task.eta = 0;
+        taskLog(task, '检测到上次处理流程中断，已重新排队处理');
+        changed = true;
+        continue;
+      }
+      if (task.status !== 'interrupted') continue;
+      const links = Array.isArray(task.links) ? task.links : [];
+      const allDownloaded = links.length > 0
+        && links.every(link => link.status === 'done' && (!link.filePath || isFile(link.filePath)));
+      if (!allDownloaded) continue;
+      task.currentIndex = links.length;
+      task.status = 'queued';
+      task.error = '';
+      task.speed = 0;
+      task.eta = 0;
+      taskLog(task, '下载已完成，继续解压与入库');
+      changed = true;
+    }
+    if (changed) {
+      saveDownloads();
+      pumpDownloads();
+    }
+  }
   function setDownloads(next) {
     downloads = next;
   }
@@ -719,6 +750,8 @@ async function resolveDownloadConflict(task, overwrite) {
     }
     downloadProcesses.clear();
   }
+
+  recoverInterruptedProcessing();
 
   return {
     stopDownloadRuntime,

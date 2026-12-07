@@ -25,13 +25,37 @@ function resolveLaunchTarget(game) {
   };
 }
 
+function gameEnvironment() {
+  const env = { ...process.env };
+  // Hoshimi's server runs with ELECTRON_RUN_AS_NODE=1 when packaged.
+  // Games must not inherit it, or Electron-based tools start as Node and exit.
+  delete env.ELECTRON_RUN_AS_NODE;
+  return env;
+}
 function buildElevatedCommand(target) {
+  // Prefer ShellExecute through `start` for admin launches without arguments.
+  // PowerShell's Start-Process -Verb RunAs can make Electron-based tools exit
+  // immediately on some systems; `start` follows the exe manifest instead.
+  if (!target.args.length) {
+    const quotedFile = '"' + String(target.file).replace(/"/g, '""') + '"';
+    return {
+      executable: 'cmd.exe',
+      args: ['/d', '/c', 'start', '', quotedFile],
+      options: {
+        cwd: target.workingDirectory,
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+        env: gameEnvironment(),
+      },
+    };
+  }
   const psArgs = target.args.map((arg) => "'" + String(arg).replace(/'/g, "''") + "'").join(',');
   const script = `Start-Process -FilePath '${target.file.replace(/'/g, "''")}' -WorkingDirectory '${target.workingDirectory.replace(/'/g, "''")}' -Verb RunAs${psArgs ? ' -ArgumentList ' + psArgs : ''}`;
   return {
     executable: 'powershell.exe',
     args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],
-    options: { detached: true, stdio: 'ignore', windowsHide: true },
+    options: { detached: true, stdio: 'ignore', windowsHide: true, env: gameEnvironment() },
   };
 }
 
@@ -45,6 +69,7 @@ function buildDirectCommand(target) {
         detached: true,
         stdio: 'ignore',
         windowsHide: false,
+        env: gameEnvironment(),
       },
     };
   }
@@ -57,6 +82,7 @@ function buildDirectCommand(target) {
         detached: true,
         stdio: 'ignore',
         windowsHide: true,
+        env: gameEnvironment(),
       },
     };
   }
@@ -72,4 +98,4 @@ function buildDirectCommand(target) {
   };
 }
 
-module.exports = { resolveLaunchTarget, buildElevatedCommand, buildDirectCommand };
+module.exports = { resolveLaunchTarget, buildElevatedCommand, buildDirectCommand, gameEnvironment };

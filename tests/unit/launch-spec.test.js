@@ -81,3 +81,18 @@ test('elevated command quotes paths and args for PowerShell', () => {
   assert.match(script, /A B/);
   fs.rmSync(folder, { recursive: true, force: true });
 });
+
+test('game launch strips the Electron node-mode environment variable', () => {
+  const previous = process.env.ELECTRON_RUN_AS_NODE;
+  process.env.ELECTRON_RUN_AS_NODE = '1';
+  try {
+    const folder = fixture();
+    const target = resolveLaunchTarget({ folderPath: folder, entry: 'game.exe', args: '' });
+    assert.equal(buildDirectCommand(target).options.env.ELECTRON_RUN_AS_NODE, undefined);
+    assert.equal(buildElevatedCommand(target).options.env.ELECTRON_RUN_AS_NODE, undefined);
+    fs.rmSync(folder, { recursive: true, force: true });
+  } finally {
+    if (previous === undefined) delete process.env.ELECTRON_RUN_AS_NODE;
+    else process.env.ELECTRON_RUN_AS_NODE = previous;
+  }
+});

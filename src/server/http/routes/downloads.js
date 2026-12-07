@@ -102,6 +102,10 @@ async function handleDownloadRoutes({
     );
     if (!task) throw new AppError('下载任务不存在', 404, 'DOWNLOAD_NOT_FOUND');
     const action = downloadActionMatch[2];
+    if (['resume', 'retry'].includes(action)
+      && (task._processing || ['extracting', 'processing'].includes(task.status))) {
+      throw new AppError('任务正在解压或处理中，不能重新排队；请等待完成，卡住时重启星见', 409, 'DOWNLOAD_PROCESSING');
+    }
     if (action === 'cancel') {
       const link = currentDownloadLink(task);
       if (link) link.status = 'cancelled';
