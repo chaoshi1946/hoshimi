@@ -1,13 +1,13 @@
 param(
   [string]$Output = "",
   [switch]$NoZip,
-  [string]$Version = "4.3.3",
+  [string]$Version = "4.3.4",
   [string]$ZipName = ""
 )
 
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-if (-not $Output) { $Output = Join-Path $root "dist\Hoshimi-4.3.3-Desktop" }
+if (-not $Output) { $Output = Join-Path $root "dist\Hoshimi-4.3.4-Desktop" }
 $Output = [IO.Path]::GetFullPath($Output)
 
 $expectedParent = [IO.Path]::GetFullPath((Join-Path $root "dist"))

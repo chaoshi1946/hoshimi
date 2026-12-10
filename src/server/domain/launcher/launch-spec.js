@@ -37,10 +37,9 @@ function buildElevatedCommand(target) {
   // PowerShell's Start-Process -Verb RunAs can make Electron-based tools exit
   // immediately on some systems; `start` follows the exe manifest instead.
   if (!target.args.length) {
-    const quotedFile = '"' + String(target.file).replace(/"/g, '""') + '"';
     return {
       executable: 'cmd.exe',
-      args: ['/d', '/c', 'start', '', quotedFile],
+      args: ['/d', '/c', 'start', '', target.file],
       options: {
         cwd: target.workingDirectory,
         detached: true,

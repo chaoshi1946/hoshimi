@@ -96,3 +96,12 @@ test('game launch strips the Electron node-mode environment variable', () => {
     else process.env.ELECTRON_RUN_AS_NODE = previous;
   }
 });
+
+test('elevated command without args uses raw path through cmd start', () => {
+  const folder = fixture();
+  const target = resolveLaunchTarget({ folderPath: folder, entry: 'game.exe', args: '' });
+  const command = buildElevatedCommand(target);
+  assert.equal(command.executable, 'cmd.exe');
+  assert.deepEqual(command.args, ['/d', '/c', 'start', '', target.file]);
+  fs.rmSync(folder, { recursive: true, force: true });
+});
